@@ -59,9 +59,15 @@ export function dismissTour(key: 'general' | TourSectionKey): void {
 }
 
 function isElementVisible(selector: string): boolean {
-  if (typeof document === 'undefined') return false;
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
   const el = document.querySelector(selector) as HTMLElement | null;
   if (!el) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') {
+    return false;
+  }
   const rect = el.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0;
 }
@@ -154,10 +160,9 @@ function launchDriverTour(
 }
 
 export function startGeneralTour(callbacks?: TourCallbacks): boolean {
-  const isMobile = window.innerWidth < 1024;
-  const navSelector = isMobile
-    ? '[data-tour="mobile-menu-btn"]'
-    : '[data-tour="nav-bar"]';
+  const isMobileMenuVisible = isElementVisible(
+    '[data-tour="mobile-menu-trigger"]'
+  );
 
   const steps: DriveStep[] = [
     {
@@ -168,14 +173,27 @@ export function startGeneralTour(callbacks?: TourCallbacks): boolean {
         align: 'center',
       },
     },
-    {
-      element: navSelector,
-      popover: {
-        title: 'Tutte le sezioni in un click',
-        description:
-          'Passa tra Oggi, Atlante (Sistema Solare/Timeline), Simposio Tematico, Confronto Pensatori, Mappa Influenze, Inchieste, Quaderno di Simon e Raccolta personale.',
-      },
-    },
+    ...(isMobileMenuVisible
+      ? [
+          {
+            element: '[data-tour="mobile-menu-trigger"]',
+            popover: {
+              title: 'Tutte le Sezioni',
+              description:
+                'Tocca qui (☰) per aprire il menu e spostarti tra Oggi, Atlante, Simposio, Confronto, Influenze, Inchieste e Raccolta.',
+            },
+          },
+        ]
+      : [
+          {
+            element: '[data-tour="nav-bar"]',
+            popover: {
+              title: 'Tutte le sezioni in un click',
+              description:
+                'Passa tra Oggi, Atlante (Sistema Solare/Timeline), Simposio Tematico, Confronto Pensatori, Mappa Influenze, Inchieste, Quaderno di Simon e Raccolta personale.',
+            },
+          },
+        ]),
     {
       element: '[data-tour="daily-triptych"]',
       popover: {

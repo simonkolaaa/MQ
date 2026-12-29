@@ -75,15 +75,12 @@ async function run() {
     });
 
     await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
-    await mPage.waitForFunction(
-      () =>
-        !Array.from(document.querySelectorAll('button')).some((b) =>
-          b.textContent?.includes('Salta Intro')
-        ),
-      { timeout: 3000 }
-    );
+    const mIntro = mPage.locator('[data-testid="cinematic-intro"]');
+    await mIntro.waitFor({ state: 'visible', timeout: 3000 });
+    await mPage.locator('[data-testid="intro-skip-btn"]').first().click();
+    await mIntro.waitFor({ state: 'hidden', timeout: 3000 });
 
-    // Verifica auto-start del Tour Generale dopo la fine naturale dell'intro
+    // Verifica auto-start del Tour Generale dopo la chiusura dell'intro
     const mTour = mPage.locator('.driver-popover');
     await mTour.waitFor({ state: 'visible', timeout: 5000 });
     await mPage.locator('.mq-tour-dismiss-btn').click();

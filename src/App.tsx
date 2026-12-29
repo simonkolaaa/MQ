@@ -789,7 +789,7 @@ export const App: React.FC = () => {
             {/* Mobile Hamburger Button (>= 44x44px) */}
             <button
               type="button"
-              data-tour="mobile-menu-btn"
+              data-tour="mobile-menu-trigger"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-controls="mobile-nav-drawer"
               aria-expanded={mobileMenuOpen}

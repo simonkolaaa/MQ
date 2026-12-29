@@ -24,12 +24,12 @@ interface CinematicIntroExperienceProps {
 }
 
 /**
- * Intro Cinematografica Fluida & Mobile-Safe:
- * - Flag in memoria window.__mqIntroPlayed: non si ripete durante la sessione di pagina.
- * - Rispetta prefers-reduced-motion: accesso diretto immediato.
- * - Su mobile (< 768px): breve dissolvenza auto-completante (< 1.2s) + Salta Intro immediato.
- * - Su desktop (>= 768px): preloader rapido + volo 3D scrollabile E auto-avanzabile con
- *   invito chiarissimo + Salta Intro / Entra subito sempre in primo piano.
+ * Intro Cinematografica Completa (Desktop + Mobile 390×844 / iOS Safari / Chrome Mobile):
+ * - Nessun salto automatico o versione ridotta su schermi piccoli o touch.
+ * - Stessa durata e animazione completa su tutti i dispositivi (850ms preloader + 120ms + 5200ms volo + 380ms uscita).
+ * - Rispetta prefers-reduced-motion solo se attivo a livello di sistema operativo.
+ * - Imposta window.__mqIntroPlayed = true ed emette mq:intro-done solo alla chiusura effettiva
+ *   dell'animazione (naturale, skip manuale o prefers-reduced-motion).
  */
 export const CinematicIntroExperience: React.FC<
   CinematicIntroExperienceProps
@@ -40,11 +40,6 @@ export const CinematicIntroExperience: React.FC<
       Boolean(window.__mqIntroPlayed) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
-  });
-
-  const [isMobileViewport] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.innerWidth < 768;
   });
 
   const [loadProgress, setLoadProgress] = useState<number>(0);
@@ -64,7 +59,7 @@ export const CinematicIntroExperience: React.FC<
       if (withWarp && !shouldSkipImmediately) {
         onTriggerWarp();
       }
-      const delay = shouldSkipImmediately ? 0 : isMobileViewport ? 220 : 380;
+      const delay = shouldSkipImmediately ? 0 : 380;
       setTimeout(() => {
         if (typeof window !== 'undefined') {
           window.__mqIntroPlayed = true;
@@ -73,10 +68,10 @@ export const CinematicIntroExperience: React.FC<
         onDismissIntro();
       }, delay);
     },
-    [isMobileViewport, onDismissIntro, onTriggerWarp, shouldSkipImmediately]
+    [onDismissIntro, onTriggerWarp, shouldSkipImmediately]
   );
 
-  // Accesso diretto se già riprodotta o prefers-reduced-motion
+  // Accesso diretto solo se già riprodotta nella sessione o prefers-reduced-motion di sistema
   useEffect(() => {
     if (shouldSkipImmediately) {
       hasExitedRef.current = true;
@@ -88,22 +83,12 @@ export const CinematicIntroExperience: React.FC<
     }
   }, [shouldSkipImmediately, onDismissIntro]);
 
-  // Mobile (< 768px): breve dissolvenza auto-completante (< 1.2s totali)
+  // Preloader rapido (0.85s) identico su desktop e mobile
   useEffect(() => {
-    if (shouldSkipImmediately || !isMobileViewport) return;
-
-    const fadeTimer = setTimeout(() => {
-      triggerExit(false);
-    }, 850);
-
-    return () => clearTimeout(fadeTimer);
-  }, [isMobileViewport, shouldSkipImmediately, triggerExit]);
-
-  // Desktop (>= 768px): preloader rapido (0.85s)
-  useEffect(() => {
-    if (shouldSkipImmediately || isMobileViewport) return;
+    if (shouldSkipImmediately) return;
 
     let rafId = 0;
+    let doneTimer = 0;
     const duration = 850;
     const start = performance.now();
 
@@ -114,17 +99,20 @@ export const CinematicIntroExperience: React.FC<
       if (t < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        setTimeout(() => setPreloaderDone(true), 120);
+        doneTimer = window.setTimeout(() => setPreloaderDone(true), 120);
       }
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isMobileViewport, shouldSkipImmediately]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (doneTimer) window.clearTimeout(doneTimer);
+    };
+  }, [shouldSkipImmediately]);
 
-  // Desktop: auto-avanzamento dolce così chi non scrolla non resta mai bloccato
+  // Auto-avanzamento dolce (5.2s) identico su desktop e mobile, con scroll touch/rotellina sempre attivo
   useEffect(() => {
-    if (shouldSkipImmediately || isMobileViewport || !preloaderDone) return;
+    if (shouldSkipImmediately || !preloaderDone) return;
 
     let rafId = 0;
     const autoDurationMs = 5200;
@@ -144,60 +132,12 @@ export const CinematicIntroExperience: React.FC<
 
     rafId = requestAnimationFrame(stepAuto);
     return () => cancelAnimationFrame(rafId);
-  }, [isMobileViewport, preloaderDone, shouldSkipImmediately, triggerExit]);
+  }, [preloaderDone, shouldSkipImmediately, triggerExit]);
 
   if (shouldSkipImmediately) {
     return null;
   }
 
-  // =========================================================================
-  // MODALITÀ MOBILE (< 768px): BREVE DISSOLVENZA AUTO-COMPLETANTE + SALTA SUBITO
-  // =========================================================================
-  if (isMobileViewport) {
-    return (
-      <div
-        style={{
-          opacity: exiting ? 0 : 1,
-          transition: 'opacity 0.22s ease-out',
-          paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
-          paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
-        }}
-        className="fixed inset-0 z-50 bg-[#090a0f] text-[#f4efe4] select-none flex flex-col items-center justify-between px-6"
-      >
-        <div className="w-full flex items-center justify-between font-mono-meta text-xs text-[#9c9484]">
-          <span className="uppercase tracking-widest">Memorable Quotes</span>
-          <span className="uppercase tracking-widest text-[#d4a959] font-semibold">
-            by Simon Kola
-          </span>
-        </div>
-
-        <div className="flex flex-col items-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#14151c] border border-[#d4a959]/50 flex items-center justify-center font-serif-editorial italic text-3xl text-[#d4a959]">
-            MQ
-          </div>
-          <h1 className="font-serif-editorial text-5xl tracking-tight m-0 leading-none">
-            Memorable Quotes
-          </h1>
-          <p className="font-mono-meta text-xs uppercase tracking-[0.25em] text-[#d4a959] m-0">
-            made by Simon Kola
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => triggerExit(false)}
-          className="w-full max-w-xs min-h-[48px] px-6 py-3 rounded-full bg-[#d4a959] text-[#090a0f] font-mono-meta text-xs uppercase tracking-wider font-bold flex items-center justify-center gap-2 cursor-pointer"
-        >
-          Salta Intro
-          <ArrowRight className="w-4 h-4" />
-        </button>
-      </div>
-    );
-  }
-
-  // =========================================================================
-  // MODALITÀ DESKTOP (>= 768px): PRELOADER + VOLO 3D AUTO-AVANZABILE & SCROLLABILE
-  // =========================================================================
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el || hasExitedRef.current) return;
@@ -211,8 +151,8 @@ export const CinematicIntroExperience: React.FC<
     }
   };
 
-  const titleSplitX = scrollT * 120;
-  const titleScale = 1 + scrollT * 1.45;
+  const titleSplitX = scrollT * 72;
+  const titleScale = 1 + scrollT * 1.15;
   const titleOpacity = Math.max(0, 1 - scrollT * 2.2);
 
   const card1T = Math.min(Math.max((scrollT - 0.08) / 0.35, 0), 1);
@@ -221,30 +161,40 @@ export const CinematicIntroExperience: React.FC<
 
   return (
     <div
+      data-testid="cinematic-intro"
       style={{
         opacity: exiting ? 0 : 1,
-        transform: exiting ? 'scale(1.22)' : 'scale(1)',
+        transform: exiting ? 'scale(1.12)' : 'scale(1)',
         transition:
           'opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
-      className="fixed inset-0 z-50 bg-[#090a0f] text-[#f4efe4] select-none overflow-hidden"
+      className="fixed inset-0 h-[100dvh] w-full z-[400] bg-[#090a0f] text-[#f4efe4] select-none overflow-hidden"
     >
       {!preloaderDone && (
-        <div className="absolute inset-0 z-30 bg-[#090a0f] flex flex-col items-center justify-between p-8 md:p-12">
-          <div className="w-full max-w-6xl flex items-center justify-between font-mono-meta text-xs text-[#9c9484]">
-            <span className="uppercase tracking-widest">Memorable Quotes</span>
+        <div
+          style={{
+            paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+          }}
+          className="absolute inset-0 z-30 bg-[#090a0f] flex flex-col items-center justify-between px-5 sm:px-8 md:px-12 overflow-hidden"
+        >
+          <div className="w-full max-w-6xl flex items-center justify-between gap-3 font-mono-meta text-xs text-[#9c9484]">
+            <span className="uppercase tracking-widest truncate">
+              Memorable Quotes
+            </span>
             <button
               type="button"
+              data-testid="intro-skip-btn"
               onClick={() => triggerExit(false)}
-              className="min-h-[44px] px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-2 cursor-pointer hover:opacity-90 transition-all"
+              className="min-h-[44px] px-4 sm:px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-all shrink-0"
             >
-              Salta Intro
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Salta Intro</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
 
-          <div className="flex flex-col items-center text-center space-y-5">
-            <div className="relative w-20 h-20 flex items-center justify-center">
+          <div className="flex flex-col items-center text-center space-y-4 sm:space-y-5 max-w-full px-2">
+            <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                 <circle
                   cx="50"
@@ -266,15 +216,15 @@ export const CinematicIntroExperience: React.FC<
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="absolute font-serif-editorial italic text-3xl text-[#f4efe4]">
-                Μ
+              <span className="absolute font-serif-editorial italic text-2xl text-[#f4efe4]">
+                MQ
               </span>
             </div>
 
-            <h1 className="font-serif-editorial text-5xl sm:text-6xl tracking-tight m-0">
+            <h1 className="font-serif-editorial text-[clamp(2.5rem,10vw,4rem)] tracking-tight m-0 leading-none">
               Memorable Quotes
             </h1>
-            <p className="font-mono-meta text-xs uppercase tracking-[0.3em] text-[#d4a959] m-0">
+            <p className="font-mono-meta text-xs uppercase tracking-[0.26em] text-[#d4a959] m-0">
               made by Simon Kola
             </p>
           </div>
@@ -301,63 +251,75 @@ export const CinematicIntroExperience: React.FC<
         onScroll={handleScroll}
         className="w-full h-full overflow-y-auto overflow-x-hidden scroll-smooth"
       >
-        <div className="relative w-full h-[250vh]">
-          <div className="sticky top-0 w-full h-screen overflow-hidden flex flex-col justify-between p-6 md:p-10">
+        <div className="relative w-full h-[250dvh]">
+          <div
+            style={{
+              paddingTop: 'max(1.25rem, env(safe-area-inset-top))',
+              paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
+            }}
+            className="sticky top-0 w-full h-[100dvh] overflow-hidden flex flex-col justify-between px-4 sm:px-6 md:px-10"
+          >
             <div
               aria-hidden="true"
               style={{
                 transform: `translate(-50%, -50%) scale(${
-                  0.6 + scrollT * 2.8
+                  0.6 + scrollT * 2.2
                 }) rotate(${scrollT * 140}deg)`,
                 opacity: 0.25 + scrollT * 0.35,
               }}
-              className="pointer-events-none absolute left-1/2 top-1/2 w-[480px] h-[480px] md:w-[680px] md:h-[680px] rounded-full border border-[#d4a959]/40"
+              className="pointer-events-none absolute left-1/2 top-1/2 w-[min(76vw,480px)] h-[min(76vw,480px)] md:w-[640px] md:h-[640px] rounded-full border border-[#d4a959]/40"
             />
             <div
               aria-hidden="true"
               style={{
                 transform: `translate(-50%, -50%) scale(${
-                  0.3 + scrollT * 3.4
+                  0.3 + scrollT * 2.6
                 }) rotate(-${scrollT * 180}deg)`,
                 opacity: 0.2 + scrollT * 0.4,
               }}
-              className="pointer-events-none absolute left-1/2 top-1/2 w-[320px] h-[320px] md:w-[460px] md:h-[460px] rounded-full border border-dashed border-[#e07652]/50"
+              className="pointer-events-none absolute left-1/2 top-1/2 w-[min(52vw,320px)] h-[min(52vw,320px)] md:w-[440px] md:h-[440px] rounded-full border border-dashed border-[#e07652]/50"
             />
 
-            <div className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between">
-              <div className="flex items-center gap-2 font-mono-meta text-xs text-[#d4a959]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Memorable Quotes · made by Simon Kola</span>
+            <div className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono-meta text-[11px] sm:text-xs text-[#d4a959] min-w-0">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Memorable Quotes · made by Simon Kola
+                </span>
               </div>
 
               <button
                 type="button"
+                data-testid="intro-skip-btn"
                 onClick={() => triggerExit(true)}
-                className="min-h-[44px] px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-2 cursor-pointer hover:opacity-90 transition-all shadow-lg"
+                className="min-h-[44px] px-4 sm:px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-all shadow-lg shrink-0"
               >
-                Salta Intro · Entra subito
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Salta</span>
+                <span className="hidden sm:inline">
+                  Salta Intro · Entra subito
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
 
-            <div className="relative z-10 flex-1 flex items-center justify-center">
+            <div className="relative z-10 flex-1 flex items-center justify-center overflow-hidden">
               {titleOpacity > 0.01 && (
                 <div
                   style={{
                     opacity: titleOpacity,
                     transform: `scale(${titleScale})`,
                   }}
-                  className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none"
+                  className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none"
                 >
-                  <span className="font-mono-meta text-xs uppercase tracking-[0.32em] text-[#d4a959] mb-3">
-                    Avanzamento automatico · Oppure scorri con la rotellina
+                  <span className="font-mono-meta text-[10px] sm:text-xs uppercase tracking-[0.22em] sm:tracking-[0.32em] text-[#d4a959] mb-3 max-w-full">
+                    Avanzamento automatico · Oppure scorri
                   </span>
 
                   <div
                     style={{
                       transform: `translate3d(-${titleSplitX}px, 0, 0)`,
                     }}
-                    className="font-serif-editorial text-6xl sm:text-7xl md:text-8xl lg:text-9xl leading-none tracking-tight text-white"
+                    className="font-serif-editorial text-[clamp(2.75rem,13vw,8rem)] leading-none tracking-tight text-white"
                   >
                     MEMORABLE
                   </div>
@@ -366,12 +328,12 @@ export const CinematicIntroExperience: React.FC<
                     style={{
                       transform: `translate3d(${titleSplitX}px, 0, 0)`,
                     }}
-                    className="font-serif-editorial italic text-6xl sm:text-7xl md:text-8xl lg:text-9xl leading-none tracking-tight text-[#d4a959]"
+                    className="font-serif-editorial italic text-[clamp(2.75rem,13vw,8rem)] leading-none tracking-tight text-[#d4a959]"
                   >
                     QUOTES
                   </div>
 
-                  <p className="font-mono-meta text-xs sm:text-sm uppercase tracking-[0.25em] text-white/70 mt-4">
+                  <p className="font-mono-meta text-[11px] sm:text-sm uppercase tracking-[0.22em] text-white/70 mt-4">
                     made by Simon Kola
                   </p>
                 </div>
@@ -381,19 +343,19 @@ export const CinematicIntroExperience: React.FC<
                 <div
                   style={{
                     opacity: Math.sin(card1T * Math.PI),
-                    transform: `translate3d(${(0.5 - card1T) * -220}px, ${
-                      (0.5 - card1T) * 80
-                    }px, 0) scale(${0.65 + card1T * 0.55})`,
+                    transform: `translate3d(${(0.5 - card1T) * -90}px, ${
+                      (0.5 - card1T) * 50
+                    }px, 0) scale(${0.78 + card1T * 0.25})`,
                   }}
-                  className="absolute max-w-xl w-full mx-4 p-7 md:p-9 rounded-3xl bg-[#14151c]/90 border-2 border-[#d4a959] shadow-2xl backdrop-blur-md space-y-3 pointer-events-none"
+                  className="absolute max-w-[min(36rem,calc(100vw-2rem))] w-full p-5 sm:p-7 md:p-9 rounded-3xl bg-[#14151c]/90 border-2 border-[#d4a959] shadow-2xl backdrop-blur-md space-y-2.5 sm:space-y-3 pointer-events-none"
                 >
-                  <span className="font-mono-meta text-xs uppercase tracking-widest text-[#d4a959]">
+                  <span className="font-mono-meta text-[11px] sm:text-xs uppercase tracking-widest text-[#d4a959]">
                     01 · Il Trittico del Giorno
                   </span>
-                  <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl md:text-5xl text-white m-0 leading-tight">
                     Storia, Bibbia e Corano in 3 schede pronte da condividere.
                   </h2>
-                  <p className="text-sm text-white/75 m-0">
+                  <p className="text-xs sm:text-sm text-white/75 m-0 leading-relaxed">
                     Traduci su richiesta, copia con fonte o esporta la card PNG
                     editoriale in un click.
                   </p>
@@ -404,21 +366,21 @@ export const CinematicIntroExperience: React.FC<
                 <div
                   style={{
                     opacity: Math.sin(card2T * Math.PI),
-                    transform: `translate3d(${(card2T - 0.5) * 220}px, ${
-                      (0.5 - card2T) * -70
-                    }px, 0) scale(${0.65 + card2T * 0.55})`,
+                    transform: `translate3d(${(card2T - 0.5) * 90}px, ${
+                      (0.5 - card2T) * -50
+                    }px, 0) scale(${0.78 + card2T * 0.25})`,
                   }}
-                  className="absolute max-w-xl w-full mx-4 p-7 md:p-9 rounded-3xl bg-[#14151c]/90 border-2 border-[#e07652] shadow-2xl backdrop-blur-md space-y-3 pointer-events-none"
+                  className="absolute max-w-[min(36rem,calc(100vw-2rem))] w-full p-5 sm:p-7 md:p-9 rounded-3xl bg-[#14151c]/90 border-2 border-[#e07652] shadow-2xl backdrop-blur-md space-y-2.5 sm:space-y-3 pointer-events-none"
                 >
-                  <span className="font-mono-meta text-xs uppercase tracking-widest text-[#e07652]">
+                  <span className="font-mono-meta text-[11px] sm:text-xs uppercase tracking-widest text-[#e07652]">
                     02 · Sistema Solare & Costellazioni
                   </span>
-                  <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl md:text-5xl text-white m-0 leading-tight">
                     Dal Big Bang al 2000 AD: 16 costellazioni cronologiche.
                   </h2>
-                  <p className="text-sm text-white/75 m-0">
+                  <p className="text-xs sm:text-sm text-white/75 m-0 leading-relaxed">
                     Naviga in orbita o in Vista Timeline tra filosofi, poeti e
-                    le 8 grandi Ideologie.
+                    le grandi Ideologie.
                   </p>
                 </div>
               )}
@@ -428,18 +390,18 @@ export const CinematicIntroExperience: React.FC<
                   style={{
                     opacity: Math.min(1, Math.sin(card3T * Math.PI) * 1.3),
                     transform: `translate3d(0, ${
-                      (0.5 - card3T) * 60
-                    }px, 0) scale(${0.7 + card3T * 0.5})`,
+                      (0.5 - card3T) * 45
+                    }px, 0) scale(${0.82 + card3T * 0.22})`,
                   }}
-                  className="absolute max-w-xl w-full mx-4 p-7 md:p-9 rounded-3xl bg-[#14151c]/95 border-2 border-[#d4a959] shadow-2xl backdrop-blur-md space-y-4 text-center"
+                  className="absolute max-w-[min(36rem,calc(100vw-2rem))] w-full p-5 sm:p-7 md:p-9 rounded-3xl bg-[#14151c]/95 border-2 border-[#d4a959] shadow-2xl backdrop-blur-md space-y-3.5 sm:space-y-4 text-center"
                 >
-                  <span className="font-mono-meta text-xs uppercase tracking-widest text-[#d4a959]">
+                  <span className="font-mono-meta text-[11px] sm:text-xs uppercase tracking-widest text-[#d4a959]">
                     03 · Inchieste & Quaderno di Simon
                   </span>
-                  <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
+                  <h2 className="font-serif-editorial text-3xl sm:text-4xl md:text-5xl text-white m-0 leading-tight">
                     Dossier storici e il Quaderno «Simon dice...».
                   </h2>
-                  <div className="pt-2">
+                  <div className="pt-1">
                     <button
                       type="button"
                       onClick={() => triggerExit(true)}
@@ -453,8 +415,8 @@ export const CinematicIntroExperience: React.FC<
             </div>
 
             <div className="relative z-20 max-w-xl w-full mx-auto flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2 font-mono-meta text-xs text-white/75">
-                <ArrowDown className="w-3.5 h-3.5 animate-bounce text-[#d4a959]" />
+              <div className="flex items-center gap-2 font-mono-meta text-[11px] sm:text-xs text-white/75">
+                <ArrowDown className="w-3.5 h-3.5 animate-bounce text-[#d4a959] shrink-0" />
                 <span>
                   Ingresso automatico o scorri ({Math.round(scrollT * 100)}%)
                 </span>

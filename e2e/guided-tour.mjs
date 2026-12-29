@@ -109,13 +109,24 @@ async function runViewportSuite(browser, name, width, height) {
   page.on('pageerror', (err) => pageErrors.push(String(err)));
 
   // 1. Primo ingresso (localStorage vuoto, ZERO click su "?"):
-  //    (a) durante l'intro il popover del tour NON deve essere visibile
+  //    (a) l'intro compare davvero con bounding box visibile in viewport e 0px overflow
+  //        (e durante l'intro il popover del tour NON deve essere visibile)
   //    (b) al termine naturale dell'intro, il popover compare centrato in viewport
   const t0 = Date.now();
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
-  // Verifica (a): durante l'intro il tour NON appare sopra l'intro
+  const introEl = page.locator('[data-testid="cinematic-intro"]');
+  await introEl.waitFor({ state: 'visible', timeout: 3000 });
   await page.waitForTimeout(350);
+
+  const introBox = await introEl.boundingBox();
+  if (!introBox || introBox.width < width - 4 || introBox.height < height - 20) {
+    throw new Error(
+      `[${name}] Intro non visibile a pieno schermo: ${JSON.stringify(introBox)}`
+    );
+  }
+  await assertZeroOverflow(page, `${name} during intro`);
+
   const duringIntroState = await page.evaluate(() => ({
     introPlayed: Boolean(window.__mqIntroPlayed),
     popoverCount: document.querySelectorAll('.driver-popover').length,
@@ -144,6 +155,41 @@ async function runViewportSuite(browser, name, width, height) {
     throw new Error(`[${name}] Pulsante Indietro non nascosto sullo Step 1`);
   }
   await assertZeroOverflow(page, `${name} with general tour open`);
+
+  // Verifica (c)/(d): avanzamento allo Step 2
+  //   - Su mobile (< 1024px): evidenzia [data-tour="mobile-menu-trigger"] con testo sulle sezioni
+  //   - Su desktop (>= 1024px): NON mostra lo step sulle 3 linee (evidenzia nav desktop)
+  await page.locator('.driver-popover-next-btn').click();
+  await page.waitForTimeout(350);
+  const step2Info = await page.evaluate(() => {
+    const title =
+      document.querySelector('.driver-popover-title')?.textContent?.trim() || '';
+    const desc =
+      document.querySelector('.driver-popover-description')?.textContent?.trim() || '';
+    const activeTourAttr =
+      document.querySelector('.driver-active-element')?.getAttribute('data-tour') || '';
+    return { title, desc, activeTourAttr };
+  });
+
+  if (width < 1024) {
+    if (step2Info.activeTourAttr !== 'mobile-menu-trigger') {
+      throw new Error(
+        `[${name}] Step 2 mobile non evidenzia mobile-menu-trigger: ${JSON.stringify(step2Info)}`
+      );
+    }
+    if (!step2Info.title.includes('Tutte le Sezioni') || !step2Info.desc.includes('Tocca qui (☰)')) {
+      throw new Error(
+        `[${name}] Testo Step 2 mobile errato: ${JSON.stringify(step2Info)}`
+      );
+    }
+  } else {
+    if (step2Info.activeTourAttr === 'mobile-menu-trigger' || step2Info.desc.includes('Tocca qui (☰)')) {
+      throw new Error(
+        `[${name}] Lo step mobile sulle 3 linee non deve comparire su desktop: ${JSON.stringify(step2Info)}`
+      );
+    }
+  }
+  await assertZeroOverflow(page, `${name} step 2`);
 
   // Verifica che localStorage NON sia stato scritto prima di "Non mostrare più" / "Fine"
   const flagBeforeDismiss = await page.evaluate(() =>
@@ -204,7 +250,7 @@ async function runViewportSuite(browser, name, width, height) {
 
   // 6. Cambio tab verso Atlante -> il mini-tour di sezione parte automaticamente
   if (width < 1024) {
-    await page.locator('[data-tour="mobile-menu-btn"]').click();
+    await page.locator('[data-tour="mobile-menu-trigger"]').click();
     await page.locator('#mobile-nav-drawer').getByRole('button', { name: 'Atlante' }).click();
   } else {
     await page.locator('header nav').getByRole('button', { name: 'Atlante' }).click();
