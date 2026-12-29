@@ -35,7 +35,7 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
     periodLabel: '1830 AD – 1880 AD',
     epochId: 'illuminismo_ottocento',
     simonSays:
-      'Simon dice: Negli anni ’30 dell’800 la poesia si fa da parte e il romanzo diventa il re (Hegel lo chiamava la "moderna epopea dei borghesi"). Prendi Madame Bovary di Flaubert: Emma cresce in convento leggendo troppi romanzi d’amore, poi nella vita vera si ritrova sposata con un marito insulso che è l’antitesi del principe azzurro, lo tradisce, si riempie di debiti e si suicida. Da lì arrivano i francesi come Zola che dicono: basta inventare, lo scrittore deve fare lo scienziato col camice bianco e raccontare persino i bar dove gli operai si sfondano di alcol ("L’Ammazzatoio").',
+      'Negli anni ’30 dell’800 la poesia si fa da parte e il romanzo diventa il re (Hegel lo chiamava la "moderna epopea dei borghesi"). Prendi Madame Bovary di Flaubert: Emma cresce in convento leggendo troppi romanzi d’amore, poi nella vita vera si ritrova sposata con un marito insulso che è l’antitesi del principe azzurro, lo tradisce, si riempie di debiti e si suicida. Da lì arrivano i francesi come Zola che dicono: basta inventare, lo scrittore deve fare lo scienziato col camice bianco e raccontare persino i bar dove gli operai si sfondano di alcol ("L’Ammazzatoio").',
     keyPoints: [
       {
         heading: 'Flaubert e il narratore che si nasconde',
@@ -58,11 +58,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-verga-tecniche-malpelo',
     track: 'Letteratura: Realismo, Naturalismo & Verismo',
-    title: 'Giovanni Verga: Perché Rosso Malpelo viene trattato come un cane e suo padre fa "la fine del sorcio"',
+    title: 'Giovanni Verga: Rosso Malpelo, regressione e straniamento',
     periodLabel: '1878 AD – 1880 AD',
     epochId: 'illuminismo_ottocento',
     simonSays:
-      'Simon dice: Qui all’interrogazione casca sempre l’asino: Zola e Verga sembrano uguali ma pensano l’opposto. Zola vive a Parigi e crede che denunciando la miseria il mondo migliorerà; Verga vive tra la Sicilia e Milano ed è pessimista nero: il progresso è un fiume in piena che travolge i deboli, e se nasci sfortunato non ti salva nessuno. Per raccontarlo inventa un trucco geniale: la regressione e lo straniamento.',
+      'Qui all’interrogazione casca sempre l’asino: Zola e Verga sembrano uguali ma pensano l’opposto. Zola vive a Parigi e crede che denunciando la miseria il mondo migliorerà; Verga vive tra la Sicilia e Milano ed è pessimista nero: il progresso è un fiume in piena che travolge i deboli, e se nasci sfortunato non ti salva nessuno. Per raccontarlo inventa un trucco geniale: la regressione e lo straniamento (dove Malpelo viene trattato come un cane e suo padre fa "la fine del sorcio").',
     keyPoints: [
       {
         heading: 'Meccanismo di Regressione & Eclissi dell’autore',
@@ -85,11 +85,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-verga-ciclo-dei-vinti',
     track: 'Letteratura: Realismo, Naturalismo & Verismo',
-    title: 'Il Ciclo dei Vinti: I lupini andati a male dei Malavoglia e l’incendio in camera di Mastro-don Gesualdo',
+    title: 'Il Ciclo dei Vinti: I Malavoglia e Mastro-don Gesualdo',
     periodLabel: '1881 AD – 1889 AD',
     epochId: 'illuminismo_ottocento',
     simonSays:
-      'Simon dice: Il Ciclo dei Vinti è letteralmente la classifica degli sconfitti della storia: parti dai pescatori (I Malavoglia), sali al muratore diventato ricco (Mastro-don Gesualdo), poi alla nobiltà vanitosa (La Duchessa di Leyra) e ai politici corrotti (L’Onorevole Scipioni). E la morale è che nessuno vince mai davvero.',
+      'Il Ciclo dei Vinti è letteralmente la classifica degli sconfitti della storia: parti dai pescatori (I Malavoglia e i lupini andati a male), sali al muratore diventato ricco (Mastro-don Gesualdo), poi alla nobiltà vanitosa (La Duchessa di Leyra) e ai politici corrotti (L’Onorevole Scipioni). E la morale è che nessuno vince mai davvero.',
     keyPoints: [
       {
         heading: 'I Malavoglia (1881): Il soprannome al contrario e la barca Provvidenza',
@@ -116,11 +116,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-decadentismo-baudelaire-coordinate',
     track: 'Letteratura del ’900: Decadentismo, Crisi dell’Io & Ermetismo',
-    title: 'Decadentismo, Simbolismo ed Estetismo: Baudelaire perde l’aureola mentre arrivano Freud e Nietzsche',
+    title: 'Decadentismo, Simbolismo ed Estetismo: Baudelaire, Freud e Nietzsche',
     periodLabel: '1857 AD – 1905 AD',
     epochId: 'illuminismo_ottocento',
     simonSays:
-      'Simon dice: A fine ’800 gli artisti mandano a quel paese la scienza positivista: altro che realtà oggettiva! Tra Einstein con la relatività, Bergson che spiega che il tempo interiore non è uguale per tutti, Freud che tira fuori l’inconscio (Es, Io, Super-Io) e Nietzsche che divide il mondo tra Apollineo e Dionisiaco, il poeta capisce che la natura è una foresta di simboli segreti.',
+      'A fine ’800 gli artisti mandano a quel paese la scienza positivista: altro che realtà oggettiva! Tra Einstein con la relatività, Bergson che spiega che il tempo interiore non è uguale per tutti, Freud che tira fuori l’inconscio (Es, Io, Super-Io) e Nietzsche che divide il mondo tra Apollineo e Dionisiaco, il poeta capisce che la natura è una foresta di simboli segreti.',
     keyPoints: [
       {
         heading: 'Baudelaire: Lo Spleen di Parigi e le Corrispondenze (1857)',
@@ -143,11 +143,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-pascoli-nido-fanciullino',
     track: 'Letteratura del ’900: Decadentismo, Crisi dell’Io & Ermetismo',
-    title: 'Giovanni Pascoli: Il trauma del 10 agosto, la fissa del Nido con le sorelle e lo slang di Molly',
+    title: 'Giovanni Pascoli: il 10 agosto, il Nido e il Fanciullino',
     periodLabel: '1855 AD – 1912 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: La vita di Pascoli cambia per sempre il 10 agosto 1867, quando sparano a suo padre Ruggero mentre torna a casa verso Villa Torlonia. Dopo una raffica di lutti e la borsa di studio vinta a Bologna grazie a Carducci, Pascoli va a vivere a Castelvecchio di Barga con le sorelle Ida e Mariù e sviluppa una vera ossessione per il "nido familiare": quando Ida decide di sposarsi, lui la vive letteralmente come un tradimento.',
+      'La vita di Pascoli cambia per sempre il 10 agosto 1867, quando sparano a suo padre Ruggero mentre torna a casa verso Villa Torlonia. Dopo una raffica di lutti e la borsa di studio vinta a Bologna grazie a Carducci, Pascoli va a vivere a Castelvecchio di Barga con le sorelle Ida e Mariù e sviluppa una vera ossessione per il "nido familiare": quando Ida decide di sposarsi, lui la vive letteralmente come un tradimento.',
     keyPoints: [
       {
         heading: 'Il Poeta Fanciullino e il Fonosimbolismo',
@@ -170,11 +170,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-dannunzio-estetismo-superuomo',
     track: 'Letteratura del ’900: Decadentismo, Crisi dell’Io & Ermetismo',
-    title: 'Gabriele D’Annunzio: Da cognome Rapagnetta alla Capponcina, il Superuomo, Ermione e il Notturno',
+    title: 'Gabriele D’Annunzio: Estetismo, Superuomo, Alcyone e Notturno',
     periodLabel: '1863 AD – 1938 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: D’Annunzio (che all’anagrafe faceva Rapagnetta) è l’opposto esatto di Pascoli: invece di chiudersi nel nido coi ricordi, si fidanza con la più grande attrice dell’epoca (Eleonora Duse), affitta la villa La Capponcina a Firenze riempiendola di oggetti di lusso e prende il Superuomo di Nietzsche trasformandolo in uno che si sente superiore alla massa ("poeta vate").',
+      'D’Annunzio (che all’anagrafe faceva Rapagnetta) è l’opposto esatto di Pascoli: invece di chiudersi nel nido coi ricordi, si fidanza con la più grande attrice dell’epoca (Eleonora Duse), affitta la villa La Capponcina a Firenze riempiendola di oggetti di lusso e prende il Superuomo di Nietzsche trasformandolo in uno che si sente superiore alla massa ("poeta vate").',
     keyPoints: [
       {
         heading: '1. Dall’Estetismo de Il Piacere (1889) alla "Stagione della Bontà"',
@@ -197,11 +197,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-futurismo-svevo-zeno',
     track: 'Letteratura del ’900: Decadentismo, Crisi dell’Io & Ermetismo',
-    title: 'Marinetti abolisce gli aggettivi, mentre l’inetto Zeno Cosini sbaglia funerale e frega lo psicoanalista',
+    title: 'Futurismo e Italo Svevo: Marinetti e La coscienza di Zeno',
     periodLabel: '1909 AD – 1923 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: Nel 1909 Marinetti pubblica su Le Figaro a Parigi il Manifesto del Futurismo (elenco puntato a tutta velocità: via aggettivi, via avverbi, viva la guerra e i motori). Intanto a Trieste l’impiegato di banca Ettore Schmitz — in arte Italo Svevo — scrive di nascosto, fa amicizia con James Joyce alla scuola d’inglese e scopre Freud perché suo cognato va in terapia: nasce così La coscienza di Zeno.',
+      'Nel 1909 Marinetti pubblica su Le Figaro a Parigi il Manifesto del Futurismo (elenco puntato a tutta velocità: via aggettivi, via avverbi, viva la guerra e i motori). Intanto a Trieste l’impiegato di banca Ettore Schmitz — in arte Italo Svevo — scrive di nascosto, fa amicizia con James Joyce alla scuola d’inglese e scopre Freud perché suo cognato va in terapia: nasce così La coscienza di Zeno, dove l’inetto Zeno sbaglia persino funerale e frega il suo psicoanalista.',
     keyPoints: [
       {
         heading: 'La beffa del Dottor S. e il narratore bugiardo',
@@ -224,11 +224,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-pirandello-ungaretti-levi',
     track: 'Letteratura del ’900: Decadentismo, Crisi dell’Io & Ermetismo',
-    title: 'Pirandello (la miniera allagata e Mattia Pascal), Ungaretti (il poeta-palombaro) e Primo Levi',
+    title: 'Pirandello, Ungaretti e Primo Levi: crisi dell’Io e testimonianza',
     periodLabel: '1904 AD – 1947 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: Qui abbiamo il trio che spiega tutto il Novecento italiano: Pirandello che capisce che il confine tra sanità e follia è un filo di capello dopo che gli si allaga la miniera di zolfo del padre; Ungaretti che sul Carso fa il "palombaro" della parola; e Primo Levi che a 24 anni finisce da chimico partigiano nel lager di Auschwitz.',
+      'Qui abbiamo il trio che spiega tutto il Novecento italiano: Pirandello che capisce che il confine tra sanità e follia è un filo di capello dopo che gli si allaga la miniera di zolfo del padre; Ungaretti che sul Carso fa il "palombaro" della parola; e Primo Levi che a 24 anni finisce da chimico partigiano nel lager di Auschwitz.',
     keyPoints: [
       {
         heading: 'Pirandello: L’Umorismo (1908) e Il fu Mattia Pascal (1904)',
@@ -255,11 +255,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-owen-marx-bismarck-comune',
     track: 'Storia & Filosofia: Da Marx e Bismarck alle Guerre Mondiali',
-    title: 'Owen vs Marx (il Plusvalore) e come Bismarck fregò Napoleone III col comunicato di Ems',
+    title: 'Owen, Marx e Bismarck: il Plusvalore e il dispaccio di Ems',
     periodLabel: '1848 AD – 1871 AD',
     epochId: 'illuminismo_ottocento',
     simonSays:
-      'Simon dice: Per ricordarti i 3 Reich basta contare: il 1° era il Sacro Romano Impero, il 2° lo fanno Guglielmo I e Bismarck nel 1871 e il 3° sarà quello di Hitler. Ma la parte più geniale è come nasce il 2° Reich: Bismarck non poteva dichiarare guerra per primo alla Francia, così a Ems modifica un comunicato stampa per far imbestialire i giornali francesi, Napoleone III ci casca in pieno e a Sedan finisce pure prigioniero!',
+      'Per ricordarti i 3 Reich basta contare: il 1° era il Sacro Romano Impero, il 2° lo fanno Guglielmo I e Bismarck nel 1871 e il 3° sarà quello di Hitler. Ma la parte più geniale è come nasce il 2° Reich: Bismarck non poteva dichiarare guerra per primo alla Francia, così a Ems modifica un comunicato stampa per far imbestialire i giornali francesi, Napoleone III ci casca in pieno e a Sedan finisce pure prigioniero!',
     keyPoints: [
       {
         heading: 'Socialismo Utopico (Owen) vs Socialismo Materialista (Marx)',
@@ -282,11 +282,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-giolitti-prima-guerra-mondiale',
     track: 'Storia & Filosofia: Da Marx e Bismarck alle Guerre Mondiali',
-    title: 'Dalla Legge Coppino e Giolitti fino a Sarajevo, al Patto segreto di Londra e alle carneficine del 1916',
+    title: 'Età Giolittiana e Prima Guerra Mondiale: da Sarajevo al 1916',
     periodLabel: '1877 AD – 1918 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: In Italia dopo la Sinistra Storica (Legge Coppino del 1877 che porta l’obbligo scolastico a 9 anni) e il governo repressivo di Crispi, sale al trono Vittorio Emanuele III e arriva Giovanni Giolitti (1903-1914). Giolitti aveva capito benissimo che l’esercito italiano era arretrato e che conveniva restare neutrali nella Prima Guerra Mondiale, ma Salandra, il Re, D’Annunzio e Mussolini firmano di nascosto il Patto di Londra e il 24 maggio 1915 ci buttano in trincea con Cadorna.',
+      'In Italia dopo la Sinistra Storica (Legge Coppino del 1877 che porta l’obbligo scolastico a 9 anni) e il governo repressivo di Crispi, sale al trono Vittorio Emanuele III e arriva Giovanni Giolitti (1903-1914). Giolitti aveva capito benissimo che l’esercito italiano era arretrato e che conveniva restare neutrali nella Prima Guerra Mondiale, ma Salandra, il Re, D’Annunzio e Mussolini firmano di nascosto il Patto di Londra e il 24 maggio 1915 ci buttano in trincea con Cadorna.',
     keyPoints: [
       {
         heading: 'L’Età Giolittiana (1903-1914): INA, scuola statale e voto a 30 anni',
@@ -309,11 +309,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-fascismo-weimar-seconda-guerra',
     track: 'Storia & Filosofia: Da Marx e Bismarck alle Guerre Mondiali',
-    title: 'Biennio Rosso, Marcia su Roma, i 4 miliardi di marchi per 1 dollaro a Weimar e la Seconda Guerra Mondiale',
+    title: 'Tra le due guerre: Fascismo, Weimar e Seconda Guerra Mondiale',
     periodLabel: '1919 AD – 1942 AD',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: Pensa alla Germania dei primi anni ’20: l’inflazione arriva al record assurdo di 4 miliardi di marchi per comprare 1 solo dollaro! È lì che Hitler (dopo il golpe fallito in birreria a Monaco nel 1923 dove in prigione scrive il Mein Kampf) capisce come cavalcare la rabbia della gente, mentre in Italia Mussolini passa dai Fasci del 1919 alla Marcia su Roma, alla Legge Acerbo e al discorso del 3 gennaio 1925 dopo l’omicidio Matteotti.',
+      'Pensa alla Germania dei primi anni ’20: l’inflazione arriva al record assurdo di 4 miliardi di marchi per comprare 1 solo dollaro! È lì che Hitler (dopo il golpe fallito in birreria a Monaco nel 1923 dove in prigione scrive il Mein Kampf) capisce come cavalcare la rabbia della gente, mentre in Italia Mussolini passa dai Fasci del 1919 alla Marcia su Roma, alla Legge Acerbo e al discorso del 3 gennaio 1925 dopo l’omicidio Matteotti.',
     keyPoints: [
       {
         heading: 'Dal Biennio Rosso (1919-20) allo Stato Fascista',
@@ -340,11 +340,11 @@ export const SIMON_STUDY_NOTES: SimonStudyNote[] = [
   {
     id: 'simon-argomentazione-linguaggio-trap',
     track: 'Argomentazione & Attualità',
-    title: 'Schema per il Tema Argomentativo: La musica Trap influenza davvero in modo negativo chi l’ascolta?',
+    title: 'Laboratorio Argomentativo: il linguaggio della Trap influenza chi l’ascolta?',
     periodLabel: 'Metodo & Attualità',
     epochId: 'contemporanea',
     simonSays:
-      'Simon dice: Quando devi scrivere un tema argomentativo senza girare a vuoto, tieni a mente la scaletta fissa: 1) Introduzione che aggancia subito chi legge; 2) Tesi chiara appoggiata al testo di partenza e agli esempi; 3) Confutazione dell’opinione opposta usando bene i connettivi logici; 4) Conclusione che lascia il segno. Noi l’abbiamo applicata al caso della Trap tra Vera Gheno e Gino Cecchettin.',
+      'Quando devi scrivere un tema argomentativo senza girare a vuoto, tieni a mente la scaletta fissa: 1) Introduzione che aggancia subito chi legge; 2) Tesi chiara appoggiata al testo di partenza e agli esempi; 3) Confutazione dell’opinione opposta usando bene i connettivi logici; 4) Conclusione che lascia il segno. Noi l’abbiamo applicata al caso della Trap tra Vera Gheno e Gino Cecchettin.',
     keyPoints: [
       {
         heading: 'Il confronto: Gino Cecchettin vs Vera Gheno',

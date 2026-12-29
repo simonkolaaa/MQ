@@ -1,11 +1,18 @@
 import {
   AuthorProfession,
+  CuratedQuoteItem,
+  EntityKind,
   EpochId,
   EpochInfo,
   InquiryCategory,
   SacredTradition,
+  SignatureWork,
+  StudyChapter,
   SubfolderMovement,
 } from '../core/types';
+import { EXISTING_AUTHOR_ENRICHMENT } from './authorEnrichment';
+import { EXPANDED_AUTHOR_SEEDS } from './expandedAuthors';
+import { AUTHOR_CORE_LOGIC } from './authorCoreLogic';
 
 export const EPOCHS: EpochInfo[] = [
   {
@@ -238,6 +245,7 @@ export interface AuthorSeed {
   name: string;
   wikiTitle: string;
   wikiquoteTitle: string;
+  portraitUrl?: string;
   nationality: string;
   profession: AuthorProfession;
   epochId: EpochId;
@@ -251,7 +259,21 @@ export interface AuthorSeed {
   simonNote?: string;
   connectionNote: string;
   connectedAuthorIds: string[];
+  signatureWork: SignatureWork;
+  coreThesis: string;
+  methodApproach: string;
+  curatedQuotes: CuratedQuoteItem[];
+  /** Campi opzionali per voci aggiunte dall'utente in custom_atlas_authors */
+  isUserAdded?: boolean;
+  entityKind?: EntityKind;
+  sourceUrl?: string;
+  savedChapters?: StudyChapter[];
 }
+
+type BaseAuthorSeed = Omit<
+  AuthorSeed,
+  'signatureWork' | 'curatedQuotes' | 'coreThesis' | 'methodApproach'
+>;
 
 export interface SacredSeed {
   id: string;
@@ -273,10 +295,12 @@ export interface InquirySeed {
   wikiPageTitle: string;
   protagonistName: string;
   protagonistWikiTitle: string;
+  coverImageUrl: string;
   epochId: EpochId;
   periodLabel: string;
   whyItHappenedContext: string;
   presentRepercussionsContext: string;
+  moralTakeaway: string;
   relatedAuthorIds: string[];
 }
 
@@ -347,7 +371,7 @@ export const WIKI_DISCOVERY_CATEGORIES: WikiDiscoveryCategory[] = [
   },
 ];
 
-export const AUTHOR_SEEDS: AuthorSeed[] = [
+const BASE_AUTHOR_SEEDS: BaseAuthorSeed[] = [
   // =========================================================================
   // 1. DAL BIG BANG ALL'ALBA DELLE CIVILTÀ (13,8 mld a.C. - 700 a.C.)
   // =========================================================================
@@ -534,6 +558,26 @@ export const AUTHOR_SEEDS: AuthorSeed[] = [
     connectionNote:
       'Il suo Manuale (tradotto in italiano secoli dopo da Giacomo Leopardi!) formò il pensiero dell’imperatore Marco Aurelio.',
     connectedAuthorIds: ['marco-aurelio', 'seneca', 'leopardi'],
+  },
+  {
+    id: 'epicuro',
+    name: 'Epicuro',
+    wikiTitle: 'Epicuro',
+    wikiquoteTitle: 'Epicuro',
+    nationality: 'Greca',
+    profession: 'Filosofo',
+    epochId: 'antichita',
+    subfolderId: 'cinismo-stoicismo-roma',
+    yearBadge: '341 a.C. – 270 a.C.',
+    lifeSpan: 'Samo, 341 a.C. – Atene, 270 a.C.',
+    sortYear: -306,
+    historicalEventWiki: 'Giardino_(filosofia)',
+    historicalEventLabel: 'La fondazione del Giardino di Atene e il Quadrifarmaco (306 a.C.)',
+    satiricalHook:
+      'Passato alla storia per colpa dei rivali come il filosofo dei banchetti sfrenati, in realtà viveva a pane, acqua e formaggio in un orto di Atene aperto anche a donne e schiavi, insegnando che la felicità non è accumulare piaceri ma spegnere la paura degli dèi e della morte.',
+    connectionNote:
+      'Rivale fraterno degli Stoici: Seneca lo cita continuamente nelle Lettere a Lucilio come interlocutore stimato sull’arte di vivere con misura.',
+    connectedAuthorIds: ['seneca', 'diogene', 'leopardi'],
   },
   {
     id: 'marco-aurelio',
@@ -806,6 +850,27 @@ export const AUTHOR_SEEDS: AuthorSeed[] = [
     connectedAuthorIds: ['giordano-bruno', 'voltaire', 'kant'],
   },
 
+  {
+    id: 'john-locke',
+    name: 'John Locke',
+    wikiTitle: 'John_Locke',
+    wikiquoteTitle: 'John_Locke',
+    nationality: 'Inglese',
+    profession: 'Filosofo',
+    epochId: 'moderna',
+    subfolderId: 'rivoluzione-scientifica-razionalismo',
+    yearBadge: '1632 AD – 1704 AD',
+    lifeSpan: 'Wrington, 1632 AD – High Laver, 1704 AD',
+    sortYear: 1689,
+    historicalEventWiki: 'Due_trattati_sul_governo',
+    historicalEventLabel: 'La Gloriosa Rivoluzione, i Due trattati sul governo e la Lettera sulla tolleranza (1689 AD)',
+    satiricalHook:
+      'Medico e filosofo inglese che smontò il diritto divino dei re con la calma di un notaio: per lui nessuno nasce suddito di nessuno, e se lo Stato viola vita, libertà e proprietà dei cittadini, i cittadini hanno tutto il diritto di licenziare il governo.',
+    connectionNote:
+      'Padre del liberalismo moderno e dell’empirismo: ispira direttamente Voltaire, Montesquieu, la Costituzione americana e Adam Smith.',
+    connectedAuthorIds: ['spinoza', 'voltaire', 'adam-smith', 'kant'],
+  },
+
   // =========================================================================
   // 5. ILLUMINISMO, ROMANTICISMO E OTTOCENTO (1700 AD - 1900 AD)
   //    -> Sottocartella Illuminismo collegata a Kant, Voltaire e Rousseau!
@@ -849,6 +914,26 @@ export const AUTHOR_SEEDS: AuthorSeed[] = [
     connectionNote:
       'Influenzò talmente Immanuel Kant che nell’austero studio di Kant a Königsberg l’unico quadro appeso al muro era proprio il ritratto di Rousseau.',
     connectedAuthorIds: ['kant', 'voltaire', 'leopardi'],
+  },
+  {
+    id: 'adam-smith',
+    name: 'Adam Smith',
+    wikiTitle: 'Adam_Smith',
+    wikiquoteTitle: 'Adam_Smith',
+    nationality: 'Scozzese',
+    profession: 'Filosofo',
+    epochId: 'illuminismo_ottocento',
+    subfolderId: 'illuminismo-criticismo',
+    yearBadge: '1723 AD – 1790 AD',
+    lifeSpan: 'Kirkcaldy, 1723 AD – Edimburgo, 1790 AD',
+    sortYear: 1776,
+    historicalEventWiki: 'La_ricchezza_delle_nazioni',
+    historicalEventLabel: 'La ricchezza delle nazioni (1776 AD) e la nascita dell’economia politica moderna',
+    satiricalHook:
+      'Prima ancora di fondare l’economia moderna era un professore di filosofia morale così distratto che una volta uscì in vestaglia camminando per venti chilometri immerso nei suoi pensieri; e prima della "mano invisibile" aveva scritto un intero libro sull’empatia umana.',
+    connectionNote:
+      'Teorico del libero mercato e della divisione del lavoro nell’Illuminismo scozzese: punto di partenza teorico con cui Karl Marx si confronterà criticamente ne Il Capitale.',
+    connectedAuthorIds: ['john-locke', 'voltaire', 'marx'],
   },
   {
     id: 'kant',
@@ -1424,6 +1509,45 @@ export const AUTHOR_SEEDS: AuthorSeed[] = [
   },
 ];
 
+const ENRICHED_BASE_SEEDS: AuthorSeed[] = BASE_AUTHOR_SEEDS.map((seed) => {
+  const extra = EXISTING_AUTHOR_ENRICHMENT[seed.id];
+  const logic = AUTHOR_CORE_LOGIC[seed.id];
+  const mergedConnections = Array.from(
+    new Set([
+      ...seed.connectedAuthorIds,
+      ...(extra?.extraConnectedAuthorIds || []),
+    ])
+  );
+  return {
+    ...seed,
+    connectedAuthorIds: mergedConnections,
+    signatureWork: extra?.signatureWork || {
+      title: seed.historicalEventLabel,
+      period: seed.yearBadge,
+      whyItMatters: seed.connectionNote,
+    },
+    coreThesis: logic?.coreThesis || seed.connectionNote,
+    methodApproach: logic?.methodApproach || seed.satiricalHook,
+    curatedQuotes: extra?.curatedQuotes || [],
+  };
+});
+
+const ENRICHED_EXPANDED_SEEDS: AuthorSeed[] = EXPANDED_AUTHOR_SEEDS.map(
+  (seed) => {
+    const logic = AUTHOR_CORE_LOGIC[seed.id];
+    return {
+      ...seed,
+      coreThesis: logic?.coreThesis || seed.connectionNote,
+      methodApproach: logic?.methodApproach || seed.satiricalHook,
+    };
+  }
+);
+
+export const AUTHOR_SEEDS: AuthorSeed[] = [
+  ...ENRICHED_BASE_SEEDS,
+  ...ENRICHED_EXPANDED_SEEDS,
+];
+
 export const SACRED_SEEDS: SacredSeed[] = [
   {
     id: 'isaia-40-31',
@@ -1534,217 +1658,358 @@ export const INQUIRY_SEEDS: InquirySeed[] = [
   {
     id: 'big-bang-polvere-di-stelle',
     category: 'Cosmo, Scienza & Paradossi',
-    question:
-      'Dal Big Bang al Lunedì Mattina: perché l’Universo è esploso da un puntino più piccolo di un atomo e perché siamo fatti di scorie di stelle esplose?',
+    question: 'Dal Big Bang alla polvere di stelle: come è nato l’Universo?',
     satiricalHook:
       'Tredici miliardi e otto milioni di anni di evoluzione cosmica, supernove che fondono atomi di carbonio a miliardi di gradi... e poi usiamo quegli stessi atomi per suonare il clacson in tangenziale.',
     wikiPageTitle: 'Big_Bang',
-    protagonistName: 'Giordano Bruno',
+    protagonistName: 'Hubble Ultra Deep Field',
     protagonistWikiTitle: 'Big_Bang',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Hubble_ultra_deep_field_high_rez_edit1.jpg/960px-Hubble_ultra_deep_field_high_rez_edit1.jpg',
     epochId: 'origini_cosmo',
     periodLabel: '13,8 miliardi di anni fa – Oggi',
     whyItHappenedContext:
       'Non è stata un’esplosione "nello" spazio, ma l’espansione dello spazio stesso da uno stato di densità e temperatura infinite. Nei primi tre minuti si sono formati solo idrogeno ed elio; per avere il ferro del nostro sangue, il calcio delle ossa e l’oro degli anelli abbiamo dovuto aspettare che le prime stelle giganti bruciassero il loro combustibile ed esplodessero come supernove, seminando lo spazio di elementi pesanti.',
     presentRepercussionsContext:
       'Cosa resta oggi: ogni volta che una vecchia televisione a tubo catodico faceva "neve" sullo schermo, l’1% di quel fruscio era letteralmente la radiazione fossile del Big Bang (scoperta per caso nel 1965 da due fisici che pensavano fosse colpa degli escrementi dei piccioni sull’antenna). E la scoperta che l’universo sta accelerando la sua espansione continua a mettere in crisi la fisica contemporanea.',
-    relatedAuthorIds: ['giordano-bruno', 'spinoza', 'pascal'],
+    moralTakeaway:
+      'L’universo non è un palcoscenico fisso ma una storia fisica in evoluzione: dagli atomi forgiati nelle prime stelle alla radiazione cosmica di fondo, siamo letteralmente materia cosmica diventata capace di studiare la propria origine.',
+    relatedAuthorIds: ['einstein', 'isaac-newton', 'galileo', 'feynman'],
   },
   {
     id: 'bolla-tulipani-wall-street-2008',
     category: 'Economia, Bolle & Follie Collettive',
-    question:
-      'Dalla "Bolla dei Tulipani" (1637) al Crollo di Wall Street (1929 e 2008): perché gli esseri umani perdono ciclicamente la testa per un fiore, un’azione o un mutuo?',
+    question: 'Dalla Bolla dei Tulipani (1637) a Wall Street: perché scoppiano le bolle?',
     satiricalHook:
       'Ad Amsterdam nel 1637 un singolo bulbo di tulipano striato costava quanto un palazzo di tre piani sui canali; poi un giorno qualcuno si è accorto che era pur sempre una cipolla da giardino, e il mercato è venuto giù.',
     wikiPageTitle: 'Bolla_dei_tulipani',
-    protagonistName: 'Baruch Spinoza',
-    protagonistWikiTitle: 'Crollo_di_Wall_Street',
+    protagonistName: 'Satira sulla Bolla dei Tulipani (1640)',
+    protagonistWikiTitle: 'Bolla_dei_tulipani',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Jan_Brueghel_the_Younger%2C_Satire_on_Tulip_Mania%2C_c._1640.jpg/960px-Jan_Brueghel_the_Younger%2C_Satire_on_Tulip_Mania%2C_c._1640.jpg',
     epochId: 'moderna',
     periodLabel: '1637 AD · 1929 AD · 2008 AD',
     whyItHappenedContext:
       'Tutte le grandi bolle finanziarie funzionano con la cosiddetta "teoria del più folle": compri una cosa a un prezzo assurdo non perché valga davvero quella cifra, ma perché sei convinto che domani troverai qualcuno ancora più euforico disposto a pagarla il doppio. Nel 1637 furono i tulipani olandesi, nel 1929 le azioni comprate a debito da chiunque (anche dal lustrascarpe di Rockefeller), nel 2008 i mutui subprime americani impacchettati come titoli sicurissimi.',
     presentRepercussionsContext:
       'Cosa resta oggi: cambiano le tecnologie ma non la psicologia umana. Dalle bolle delle dot-com del 2000 fino alla febbre per le criptovalute e i meme-token, ogni generazione riscopre a proprie spese che quando persino il vicino di casa ti dà consigli finanziari in ascensore, è il momento di scappare.',
-    relatedAuthorIds: ['spinoza', 'voltaire', 'simone-weil'],
+    moralTakeaway:
+      'Quando il prezzo di un bene si stacca dal suo valore reale e vive solo dell’euforia collettiva, la domanda non è mai se la bolla scoppierà, ma chi resterà con il cerino in mano quando la musica si ferma.',
+    relatedAuthorIds: ['adam-smith', 'marx'],
   },
   {
     id: 'idi-di-marzo-cesare-autogol',
     category: 'Potere, Congiure & Rivoluzioni',
-    question:
-      'Le Idi di Marzo (44 a.C.): perché Bruto e 60 senatori pugnalarono Giulio Cesare per "salvare la Repubblica" ottenendo l’esatto contrario (l’Impero)?',
+    question: 'Le Idi di Marzo (44 a.C.): perché uccidere Cesare creò l’Impero?',
     satiricalHook:
       'Il più clamoroso autogol politico dell’antichità: uccidi il dittatore per restaurare la Repubblica dei senatori, ma ti dimentichi di preparare un piano per il giorno dopo e regali Roma agli imperatori per cinque secoli.',
     wikiPageTitle: 'Idi_di_marzo',
-    protagonistName: 'Marco Aurelio',
+    protagonistName: 'La morte di Cesare (V. Camuccini)',
     protagonistWikiTitle: 'Gaio_Giulio_Cesare',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Vincenzo_Camuccini_-_La_morte_di_Cesare_%28cropped_3-2%29.jpg/960px-Vincenzo_Camuccini_-_La_morte_di_Cesare_%28cropped_3-2%29.jpg',
     epochId: 'antichita',
     periodLabel: 'Roma, 15 marzo 44 a.C.',
     whyItHappenedContext:
       'Giulio Cesare si era appena fatto nominare "dittatore perpetuo", svuotando il potere dell’aristocrazia senatoria. I congiurati guidati da Bruto e Cassio erano convinti che bastasse eliminare fisicamente Cesare perché la Repubblica tornasse magicamente a funzionare. Non avevano capito che il popolo romano amava le riforme di Cesare molto più dei privilegi dei senatori: al funerale, quando Marco Antonio lesse il testamento in cui Cesare lasciava denaro e giardini pubblici a ogni cittadino, la folla diede fuoco alle case dei congiurati.',
     presentRepercussionsContext:
       'Cosa resta oggi: in politica e geopolitica si chiama "eterogenesi dei fini" (o sindrome del cambio di regime): abbattere un leader senza aver capito le cause profonde che lo hanno portato al potere produce quasi sempre il caos o un potere ancora più assoluto (quello di Augusto).',
-    relatedAuthorIds: ['seneca', 'marco-aurelio', 'machiavelli'],
+    moralTakeaway:
+      'Eliminare un leader senza risolvere la crisi istituzionale e sociale che lo ha generato non restaura mai il vecchio ordine: quasi sempre accelera l’avvento di un potere ancora più accentrato.',
+    relatedAuthorIds: ['giulio-cesare', 'cicerone', 'machiavelli'],
   },
   {
     id: 'rivoluzione-francese-ghigliottina',
     category: 'Potere, Congiure & Rivoluzioni',
-    question:
-      'La Rivoluzione Francese (1789-1794): come si passò in quattro anni dai Diritti dell’Uomo al tagliare la testa anche ai capi della Rivoluzione?',
+    question: 'Rivoluzione Francese (1789-1794): dai Diritti dell’Uomo al Terrore',
     satiricalHook:
       'Inizi con le idee luminose di Voltaire e Rousseau, abolisci i privilegi feudali e finisci con Robespierre che manda alla ghigliottina gli amici della settimana prima, finché non ghigliottinano pure lui.',
     wikiPageTitle: 'Rivoluzione_francese',
-    protagonistName: 'Jean-Jacques Rousseau',
+    protagonistName: 'Presa della Bastiglia (1789)',
     protagonistWikiTitle: 'Rivoluzione_francese',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Anonymous_-_Prise_de_la_Bastille.jpg/960px-Anonymous_-_Prise_de_la_Bastille.jpg',
     epochId: 'illuminismo_ottocento',
     periodLabel: 'Parigi, 1789 AD – 1794 AD',
     whyItHappenedContext:
       'La Francia del 1789 era in bancarotta perché nobiltà e alto clero (il 2% della popolazione) non pagavano le tasse, mentre il Terzo Stato pagava il conto di guerre e regge di Versailles. Ma una volta abbattuta la monarchia assoluta e assaltata la Bastiglia, la paura dell’invasione straniera e dei complotti interni spinse i Giacobini di Robespierre a instaurare il "Terrore": per imporre la Virtù per legge, chiunque non fosse abbastanza entusiasta diventava automaticamente un nemico del popolo.',
     presentRepercussionsContext:
       'Cosa resta oggi: ci ha lasciato i concetti moderni di "Destra" e "Sinistra" (nati letteralmente da dove sedevano i deputati nell’Assemblea di Parigi), il sistema metrico decimale, i codici civili europei e una lezione eterna: diffidare sempre di chi promette di creare l’uomo perfetto per decreto.',
-    relatedAuthorIds: ['rousseau', 'voltaire', 'kant'],
+    moralTakeaway:
+      'Le rivoluzioni che promettono libertà ma aboliscono i contrappesi costituzionali finiscono per divorare i propri stessi figli: i diritti reggono solo quando il potere resta diviso e limitato.',
+    relatedAuthorIds: ['voltaire', 'rousseau', 'montesquieu'],
   },
   {
     id: 'incidente-sarajevo-svolta-sbagliata',
     category: 'Geopolitica, Guerre & Segreti del ’900',
-    question:
-      'L’Effetto Farfalla di Sarajevo (1914): come l’autista dell’Arciduca sbagliò strada davanti a un caffè e fece scoppiare la Prima Guerra Mondiale?',
+    question: 'Sarajevo 1914: la svolta sbagliata che accese la Grande Guerra',
     satiricalHook:
       'Se il 28 giugno 1914 a Sarajevo ci fosse stato il navigatore satellitare, probabilmente il Novecento avrebbe avuto tutta un’altra storia.',
     wikiPageTitle: 'Attentato_di_Sarajevo',
-    protagonistName: 'Antonio Gramsci',
+    protagonistName: 'Sarajevo, 28 giugno 1914',
     protagonistWikiTitle: 'Attentato_di_Sarajevo',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/DC-1914-27-d-Sarajevo-cropped.jpg/960px-DC-1914-27-d-Sarajevo-cropped.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Sarajevo, 28 giugno 1914 AD',
     whyItHappenedContext:
       'La mattina del 28 giugno 1914 sei giovani cospiratori appostati lungo il corteo dell’arciduca Francesco Ferdinando d’Austria fallirono l’attentato: la bomba rimbalzò sulla capote dell’auto. L’arciduca era salvo. Ma nel pomeriggio il suo autista non fu avvisato del cambio di percorso, svoltò per errore in una via laterale e si fermò per fare retromarcia... esattamente davanti alla tavola calda da cui stava uscendo per caso uno degli attentatori, il diciannovenne Gavrilo Princip, che si trovò il bersaglio fermo a due metri.',
     presentRepercussionsContext:
       'Cosa resta oggi: quei due colpi di pistola fecero scattare come tessere del domino le alleanze militari segrete europee, spazzando via in quattro anni quattro imperi (austro-ungarico, tedesco, russo e ottomano) e disegnando con il righello i confini del Medio Oriente e dei Balcani che generano crisi ancora oggi.',
-    relatedAuthorIds: ['gramsci', 'simone-weil', 'arendt'],
+    moralTakeaway:
+      'Quando le potenze costruiscono alleanze rigide e mobilitazioni automatiche, basta un singolo imprevisto locale per trasformare una crisi diplomatica in una catastrofe continentale.',
+    relatedAuthorIds: ['tucidide', 'sun-tzu', 'ungaretti', 'arendt'],
   },
   {
     id: 'stanislav-petrov-cuba-guerra-fredda',
     category: 'Geopolitica, Guerre & Segreti del ’900',
-    question:
-      'Crisi di Cuba (1962) e il Falso Allarme del 1983: perché siamo ancora tutti vivi solo grazie a due ufficiali sovietici che si rifiutarono di premere il bottone?',
+    question: 'Cuba 1962 e il 1983: i due ufficiali che fermarono l’apocalisse nucleare',
     satiricalHook:
       'Nel 1983 il supercomputer nucleare sovietico vide partire cinque missili americani: in realtà era il riflesso del sole sulle nuvole, e il mondo si salvò perché l’ufficiale di turno usò il cervello invece del regolamento.',
     wikiPageTitle: 'Crisi_dei_missili_di_Cuba',
-    protagonistName: 'Hannah Arendt',
+    protagonistName: 'Crisi dei Missili di Cuba (1962)',
     protagonistWikiTitle: 'Crisi_dei_missili_di_Cuba',
+    coverImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/8/8a/PGM-19A_Jupiter_missile-02.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Ottobre 1962 AD & 26 settembre 1983 AD',
     whyItHappenedContext:
       'Durante la Guerra Fredda il mondo è andato a un centimetro dall’apocalisse nucleare due volte: nel 1962 durante il blocco navale di Cuba, quando l’ufficiale sovietico Vasilij Archipov a bordo di un sottomarino colpito da cariche di profondità pose il veto al lancio di un siluro nucleare; e la notte del 26 settembre 1983, quando il tenente colonnello Stanislav Petrov decise che i cinque missili segnalati dal satellite sovietico dovevano essere un errore del computer («Chi inizia una guerra nucleare non lancia solo cinque missili»).',
     presentRepercussionsContext:
       'Cosa resta oggi: dimostra quanto sia fragile l’affidamento cieco agli algoritmi nei sistemi militari automatizzati. Nell’era dell’intelligenza artificiale applicata alla difesa, il "caso Petrov" viene studiato in tutte le accademie per ricordare perché l’ultima decisione non va mai lasciata a una macchina.',
-    relatedAuthorIds: ['arendt', 'pascal', 'kant'],
+    moralTakeaway:
+      'Davanti a sistemi complessi e ad alto rischio, la responsabilità critica di una singola coscienza umana capace di dubitare di un falso allarme vale più di qualunque protocollo automatico.',
+    relatedAuthorIds: ['sun-tzu', 'einstein', 'orwell', 'arendt'],
   },
   {
     id: 'watergate-nixon-nastri',
     category: 'Potere, Congiure & Rivoluzioni',
-    question:
-      'Lo Scandalo Watergate (1972-1974): perché Richard Nixon perse la presidenza degli Stati Uniti per essersi registrato da solo nello Studio Ovale?',
+    question: 'Lo Scandalo Watergate (1972-1974): come i nastri tradirono Nixon',
     satiricalHook:
       'Nixon stravinse le elezioni del 1972 in 49 Stati su 50: non aveva alcun bisogno di spiare gli avversari, e soprattutto non aveva bisogno di installare i microfoni segreti che registrarono la sua stessa voce mentre ordinava l’insabbiamento.',
     wikiPageTitle: 'Scandalo_Watergate',
-    protagonistName: 'Niccolò Machiavelli',
+    protagonistName: 'Complesso Watergate, Washington D.C.',
     protagonistWikiTitle: 'Scandalo_Watergate',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Watergate_complex%2C_2025.jpg/960px-Watergate_complex%2C_2025.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Washington D.C., 1972 AD – 1974 AD',
     whyItHappenedContext:
       'Una guardia giurata notò un pezzo di nastro adesivo sulla serratura di una porta nel palazzo Watergate a Washington e fece arrestare cinque "idraulici" legati al comitato di Nixon. Il presidente non cadde per il furto, ma per la paranoia con cui cercò di bloccare l’FBI usando fondi neri: quando la Corte Suprema lo obbligò a consegnare le bobine audio che lui stesso aveva fatto installare nello Studio Ovale, spuntò la "pistola fumante" che lo costrinse alle dimissioni.',
     presentRepercussionsContext:
       'Cosa resta oggi: da allora ogni scandalo politico mondiale prende il suffisso "-gate" (Irangate, Qatargate, Dieselgate) e ha insegnato ai politici una regola ferrea: nella storia quasi mai ti rovina l’errore iniziale, ti rovina il goffo tentativo di nasconderlo.',
-    relatedAuthorIds: ['machiavelli', 'arendt', 'bettino-craxi'],
+    moralTakeaway:
+      'La tenuta di una democrazia si misura quando una stampa indipendente e una magistratura autonoma riescono a imporre la legge persino al capo dello Stato: quasi sempre l’insabbiamento distrugge il potere più dell’errore iniziale.',
+    relatedAuthorIds: ['montesquieu', 'orwell', 'machiavelli'],
   },
   {
     id: 'craxi-tangentopoli-monetine',
     category: 'Potere, Congiure & Rivoluzioni',
-    question:
-      'Tangentopoli e Mani Pulite (1992-1994): come una mazzetta da 7 milioni di lire ("un mariuolo isolato") fece crollare in due anni tutti i partiti della Prima Repubblica?',
+    question: 'Tangentopoli e Mani Pulite (1992-1994): la fine della Prima Repubblica',
     satiricalHook:
       'Quando il 17 febbraio 1992 arrestarono Mario Chiesa mentre cercava di buttare le banconote nel water, i leader dissero che era solo un "mariuolo isolato"; due anni dopo era sparito l’intero Parlamento.',
     wikiPageTitle: 'Mani_pulite',
     protagonistName: 'Bettino Craxi',
     protagonistWikiTitle: 'Bettino_Craxi',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Bettino_Craxi_MEP_Portrait.jpg/960px-Bettino_Craxi_MEP_Portrait.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Milano e Roma, 1992 AD – 1994 AD',
     whyItHappenedContext:
       'Per tutti gli anni ’80 i partiti italiani avevano mantenuto sedi, giornali, congressi faraonici e correnti incassando una percentuale fissa sugli appalti pubblici. Finché c’era il Muro di Berlino, gli elettori si turavano il naso in funzione anticomunista e lo Stato copriva i costi col debito pubblico. Caduto il Muro (1989) e firmato il Trattato di Maastricht (1992), i soldi finirono: gli imprenditori iniziarono a parlare col pool di Milano e Bettino Craxi alla Camera ammise che il sistema era illegale ma condiviso da tutti, prima del lancio di monetine davanti all’Hotel Raphael e dell’esilio ad Hammamet.',
     presentRepercussionsContext:
       'Cosa resta oggi: spazzati via i vecchi partiti (DC, PSI, PRI, PLI, PSDI), è nata la "Seconda Repubblica" dei partiti personali, della guerra infinita tra politica e magistratura e dell’abolizione del finanziamento pubblico, lasciando gli italiani in perenne oscillazione tra la ricerca di un "salvatore della patria" e la sfiducia nelle istituzioni.',
-    relatedAuthorIds: ['bettino-craxi', 'machiavelli', 'pasolini'],
+    moralTakeaway:
+      'Quando un intero sistema politico finanzia il consenso fuori dalla legalità contando sull’impunità collettiva, il crollo non travolge solo i colpevoli ma scava una sfiducia istituzionale lunga decenni.',
+    relatedAuthorIds: ['bettino-craxi', 'machiavelli', 'pasolini', 'giovanni-falcone'],
   },
   {
     id: 'chernobyl-bugie-burocrazia',
     category: 'Cosmo, Scienza & Paradossi',
-    question:
-      'Il Disastro di Černobyl’ (1986): come un test sulla sicurezza fatto di notte e il culto burocratico del "va tutto benissimo" fecero implodere un impero?',
+    question: 'Černobyl’ (1986): il test di sicurezza che fece implodere l’URSS',
     satiricalHook:
       'Il paradosso definitivo del Novecento: il più grave incidente nucleare della storia è avvenuto proprio mentre stavano eseguendo un test per verificare i sistemi di sicurezza.',
     wikiPageTitle: 'Disastro_di_Černobyl%27',
-    protagonistName: 'Emil Cioran',
+    protagonistName: 'Centrale Nucleare di Černobyl’ (IAEA)',
     protagonistWikiTitle: 'Disastro_di_Černobyl%27',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/IAEA_02790015_%285613115146%29.jpg/960px-IAEA_02790015_%285613115146%29.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Ucraina (URSS), 26 aprile 1986 AD',
     whyItHappenedContext:
       'Nella notte del 26 aprile 1986 gli operatori del reattore 4 disattivarono i sistemi di emergenza per completare a tutti i costi un test rimandato dal turno del pomeriggio. Quando premettero il pulsante di spegnimento rapido (AZ-5), un difetto delle barre di controllo in grafite — che il governo sovietico conosceva ma teneva segreto agli stessi ingegneri per non ammettere errori — fece schizzare la potenza a cento volte il normale, facendo saltare in aria il tetto da 2.000 tonnellate.',
     presentRepercussionsContext:
       'Cosa resta oggi: come ammise lo stesso Gorbačëv, Černobyl’ fu la vera causa del crollo dell’URSS cinque anni dopo perché dimostrò che il segreto burocratico uccide più dell’atomo; in Italia portò al referendum del 1987 che chiuse le centrali nucleari, tema ancora oggi al centro del dibattito energetico.',
-    relatedAuthorIds: ['cioran', 'primo-levi', 'arendt'],
+    moralTakeaway:
+      'La fisica non si piega alla propaganda: quando un regime nasconde i difetti tecnici per salvare il prestigio politico, la realtà presenta sempre il conto con gli interessi.',
+    relatedAuthorIds: ['orwell', 'feynman', 'arendt', 'primo-levi'],
   },
   {
     id: 'banalita-del-male-novecento',
     category: 'Geopolitica, Guerre & Segreti del ’900',
-    question:
-      'La "Banalità del Male" (1933-1945): perché il male più atroce del Novecento non è stato compiuto da fanatici urlanti ma da impiegati puntuali che timbravano il cartellino?',
+    question: 'La Banalità del Male (1933-1945): quando la burocrazia spegne il pensiero',
     satiricalHook:
       'La scoperta più inquietante di Hannah Arendt: i peggiori disastri della storia moderna li organizzano funzionari educati che la sera tornano a casa ad annaffiare i gerani sul balcone.',
     wikiPageTitle: 'La_banalità_del_male',
     protagonistName: 'Hannah Arendt',
     protagonistWikiTitle: 'Hannah_Arendt',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Hannah_Arendt_auf_dem_1._Kulturkritikerkongress%2C_Barbara_Niggl_Radloff%2C_FM-2019-1-5-9-16_%28cropped%29.jpg/960px-Hannah_Arendt_auf_dem_1._Kulturkritikerkongress%2C_Barbara_Niggl_Radloff%2C_FM-2019-1-5-9-16_%28cropped%29.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Europa, 1933 AD – 1961 AD',
     whyItHappenedContext:
       'Dopo la crisi economica del 1929, il totalitarismo non si impose solo con la violenza, ma spezzando la responsabilità individuale in mille piccoli ingranaggi burocratici: chi compilava gli elenchi anagrafici, chi calcolava gli orari dei treni e chi firmava i moduli diceva a sé stesso «io eseguo solo il mio pezzetto di regolamento». Quando si smette di pensare al significato di ciò che si fa, qualunque mostruosità diventa normale amministrazione.',
     presentRepercussionsContext:
       'Cosa resta oggi: dal diritto internazionale di Norimberga (che stabilì che "aver obbedito agli ordini" non cancella mai la colpa penale) fino agli esperimenti psicologici di Milgram sull’obbedienza cieca all’autorità.',
-    relatedAuthorIds: ['arendt', 'primo-levi', 'simone-weil'],
+    moralTakeaway:
+      'Il conformismo privo di giudizio critico è più pericoloso del fanatismo aperto: pensare autonomamente resta il primo atto morale di resistenza civile.',
+    relatedAuthorIds: ['arendt', 'primo-levi', 'orwell', 'simone-weil'],
   },
   {
     id: 'processo-socrate-giordano-bruno',
     category: 'Cosmo, Scienza & Paradossi',
-    question:
-      'Da Socrate (399 a.C.) a Giordano Bruno e Galileo (1600-1633): perché chi fa troppe domande finisce sempre per dare fastidio al potere di turno?',
+    question: 'Da Socrate a Galileo: perché il potere teme chi fa troppe domande?',
     satiricalHook:
       'Nel Seicento alcuni professori universitari si rifiutarono persino di appoggiare l’occhio al cannocchiale di Galileo per non rischiare di vedere i satelliti di Giove e dover buttare via i propri libri di testo.',
     wikiPageTitle: 'Processo_di_Socrate',
-    protagonistName: 'Socrate',
+    protagonistName: 'La morte di Socrate (J.-L. David)',
     protagonistWikiTitle: 'Socrate',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/David_-_The_Death_of_Socrates.jpg/960px-David_-_The_Death_of_Socrates.jpg',
     epochId: 'antichita',
     periodLabel: '399 a.C. & 1600-1633 AD',
     whyItHappenedContext:
       'Che si tratti dell’Atene democratica appena uscita sconfitta dalla guerra contro Sparta o dell’Europa della Controriforma spaventata dalla perdita del centro cosmico, i poteri in crisi reagiscono sempre allo stesso modo: cercano di chiudere la bocca a chi mette in discussione le certezze ufficiali.',
     presentRepercussionsContext:
       'Cosa resta oggi: il metodo scientifico moderno, la libertà accademica e il principio costituzionale secondo cui nessuna maggioranza può stabilire per legge quale sia la verità scientifica o filosofica.',
-    relatedAuthorIds: ['socrate', 'giordano-bruno', 'spinoza'],
+    moralTakeaway:
+      'La censura può condannare chi pone domande scomode, ma non riesce mai a fermare il dubbio razionale né i fatti osservati dalla scienza.',
+    relatedAuthorIds: ['socrate', 'galileo', 'giordano-bruno', 'voltaire'],
   },
   {
     id: 'caso-moro-falcone-misteri-italiani',
     category: 'Geopolitica, Guerre & Segreti del ’900',
-    question:
-      'Dal Caso Moro (1978) alla Strage di Capaci (1992): perché l’Italia tra anni ’70 e ’90 è stata il laboratorio più complesso della Guerra Fredda?',
+    question: 'Dal Caso Moro (1978) a Capaci (1992): l’Italia nella Guerra Fredda',
     satiricalHook:
       'Un Paese di confine in cui ogni volta che qualcuno provava a spostare gli equilibri o a controllare i conti correnti giusti, la storia prendeva improvvisamente una deviazione drammatica.',
     wikiPageTitle: 'Caso_Moro',
     protagonistName: 'Giovanni Falcone',
     protagonistWikiTitle: 'Giovanni_Falcone',
+    coverImageUrl:
+      'https://upload.wikimedia.org/wikipedia/en/4/4a/Giovanni_Falcone_primo_piano.jpg',
     epochId: 'contemporanea',
     periodLabel: 'Italia, 1978 AD – 1992 AD',
     whyItHappenedContext:
       'Stretta al confine tra blocco NATO e Patto di Varsavia, l’Italia ha vissuto nel 1978 il rapimento e l’uccisione di Aldo Moro (proprio il giorno in cui nasceva il governo di solidarietà nazionale) e nel 1992 l’attacco frontale di Cosa Nostra contro Giovanni Falcone e Paolo Borsellino, colpevoli di aver scoperto che per battere la mafia non bastavano le retate ma bisognava tracciare i flussi bancari e gli appalti.',
     presentRepercussionsContext:
       'Cosa resta oggi: l’eredità del metodo investigativo finanziario di Falcone (oggi adottato dall’FBI e in tutta Europa contro il riciclaggio internazionale) e le leggi sul 41-bis e sui beni confiscati.',
-    relatedAuthorIds: ['giovanni-falcone', 'aldo-moro', 'pasolini'],
+    moralTakeaway:
+      'Le istituzioni democratiche si difendono non con l’eroismo isolato di pochi servitori dello Stato, ma con metodo, trasparenza finanziaria e una memoria collettiva vigile.',
+    relatedAuthorIds: ['aldo-moro', 'giovanni-falcone', 'pasolini', 'gramsci'],
+  },
+  {
+    id: 'caduta-impero-romano-occidente',
+    category: 'Potere, Congiure & Rivoluzioni',
+    question: '476 AD: perché crollò davvero l’Impero Romano d’Occidente?',
+    satiricalHook:
+      'Non cadde in un solo pomeriggio sotto le spade dei barbari: quando Odoacre depose il ragazzino Romolo Augustolo nel 476, l’Impero d’Occidente era già svuotato da decenni di guerre civili, inflazione e frontiere indifendibili.',
+    wikiPageTitle: 'Caduta_dell%27Impero_romano_d%27Occidente',
+    protagonistName: 'Il Sacco di Roma (Karl Bryullov)',
+    protagonistWikiTitle: 'Caduta_dell%27Impero_romano_d%27Occidente',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Genseric_sacking_rome_456.jpg/960px-Genseric_sacking_rome_456.jpg',
+    epochId: 'tardo_antico_medioevo',
+    periodLabel: 'Roma & Ravenna, 378 AD – 476 AD',
+    whyItHappenedContext:
+      'La fine dell’Impero d’Occidente fu il risultato di una tempesta perfetta: un’economia schiavista che non cresceva più, imposte schiaccianti che spingevano i contadini a fuggire, eserciti composti in larga parte da federati germanici e continue guerre civili tra generali ambiziosi. Quando la pressione degli Unni spinse Visigoti, Vandali e altri popoli oltre il Reno e il Danubio, Roma non aveva più né risorse fiscali né coesione politica per resistere.',
+    presentRepercussionsContext:
+      'Cosa resta oggi: il diritto romano, le lingue romanze, il calendario, le strade europee e un laboratorio storico eterno su come gli imperi implodono quasi sempre prima dall’interno (debito, polarizzazione, sfiducia) che dall’esterno.',
+    moralTakeaway:
+      'Le grandi civiltà crollano raramente per un solo urto esterno: quasi sempre si sgretolano prima dall’interno quando debito, disuguaglianza fiscale e lotte civili prosciugano la fiducia dei cittadini.',
+    relatedAuthorIds: ['agostino', 'marco-aurelio', 'machiavelli'],
+  },
+  {
+    id: 'peste-nera-1348',
+    category: 'Economia, Bolle & Follie Collettive',
+    question: 'La Peste Nera del 1348: come un batterio rifondò l’Europa',
+    satiricalHook:
+      'Arrivò sulle navi mercantili genovesi partite dal Mar Nero e in quattro anni cancellò un terzo dell’Europa — ma paradossalmente fece crollare la servitù della gleba perché i contadini sopravvissuti diventarono improvvisamente merce rarissima.',
+    wikiPageTitle: 'Peste_nera',
+    protagonistName: 'Trionfo della Morte (Palazzo Abatellis)',
+    protagonistWikiTitle: 'Peste_nera',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Trionfo_della_morte%2C_gi%C3%A0_a_palazzo_sclafani%2C_galleria_regionale_di_Palazzo_Abbatellis%2C_palermo_%281446%29_%2C_affresco_staccato.jpg/960px-Trionfo_della_morte%2C_gi%C3%A0_a_palazzo_sclafani%2C_galleria_regionale_di_Palazzo_Abbatellis%2C_palermo_%281446%29_%2C_affresco_staccato.jpg',
+    epochId: 'tardo_antico_medioevo',
+    periodLabel: 'Europa & Mediterraneo, 1347 AD – 1352 AD',
+    whyItHappenedContext:
+      'Il batterio Yersinia pestis viaggiò lungo le rotte commerciali euroasiatiche fino a Caffa, Messina, Genova e Firenze, trovando una popolazione già indebolita da carestie e sovraffollamento urbano. Senza conoscere batteri né pulci dei ratti, i medici davano la colpa ai "miasmi dell’aria" o agli astri, mentre la paura scatenava cacce al capro espiatorio e rivolte sociali.',
+    presentRepercussionsContext:
+      'Cosa resta oggi: la parola stessa "quarantena" (dai 40 giorni di isolamento imposti alle navi a Ragusa e Venezia), la nascita della sanità pubblica moderna, la cornice del Decameron di Boccaccio e una ridistribuzione salariale che accelerò la transizione verso il Rinascimento.',
+    moralTakeaway:
+      'Le grandi epidemie rivelano quanto la nostra storia sia intrecciata alla biologia: sconvolgono demografia e gerarchie sociali, ma spingono anche a inventare sanità pubblica, nuovi diritti del lavoro e una nuova cultura umanistica.',
+    relatedAuthorIds: ['boccaccio', 'petrarca'],
+  },
+  {
+    id: 'gutenberg-invenzione-stampa',
+    category: 'Cosmo, Scienza & Paradossi',
+    question: 'Gutenberg (1455): l’invenzione della stampa che cambiò il sapere',
+    satiricalHook:
+      'Prima di lui copiare un solo libro a mano richiedeva mesi di lavoro di un monaco amanuense; dopo il suo torchio a caratteri mobili, le idee iniziarono a viaggiare più veloci dei censori — proprio come internet cinque secoli dopo.',
+    wikiPageTitle: 'Stampa_a_caratteri_mobili',
+    protagonistName: 'Bibbia di Gutenberg (1455)',
+    protagonistWikiTitle: 'Johannes_Gutenberg',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg/960px-Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg',
+    epochId: 'moderna',
+    periodLabel: 'Magonza & Europa, 1450 AD – 1500 AD',
+    whyItHappenedContext:
+      'Johannes Gutenberg, orafo di Magonza, combinò in modo geniale quattro tecnologie già esistenti: una lega metallica resistente per fondere caratteri mobili riutilizzabili, un inchiostro oleoso che aderiva al metallo, il torchio da vino adattato alla carta e la produzione in serie. Nel giro di cinquant’anni furono stampati in Europa oltre venti milioni di volumi (gli "incunaboli").',
+    presentRepercussionsContext:
+      'Cosa resta oggi: la stampa rese irreversibili Umanesimo, Riforma protestante, Rivoluzione scientifica e diritto d’autore, abbattendo il monopolio della conoscenza e creando l’opinione pubblica moderna — lo stesso salto strutturale che viviamo oggi con il digitale e l’IA.',
+    moralTakeaway:
+      'Ogni rivoluzione che abbatte il costo di copiare e diffondere le idee ridisegna gli equilibri religiosi, scientifici e politici del mondo molto più di qualunque esercito.',
+    relatedAuthorIds: ['erasmo', 'galileo', 'voltaire', 'umberto-eco'],
+  },
+  {
+    id: 'progetto-manhattan-bomba-atomica',
+    category: 'Cosmo, Scienza & Paradossi',
+    question: 'Progetto Manhattan (1942-1945): la scienza davanti all’atomica',
+    satiricalHook:
+      'Nel deserto segreto di Los Alamos si radunarono i fisici più brillanti del pianeta convinti di dover battere sul tempo Hitler — e finirono per aprire un’era in cui l’umanità può autodistruggersi premendo un pulsante.',
+    wikiPageTitle: 'Progetto_Manhattan',
+    protagonistName: 'Test nucleare Trinity (16 luglio 1945)',
+    protagonistWikiTitle: 'Progetto_Manhattan',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Trinity_shot_color.jpg/960px-Trinity_shot_color.jpg',
+    epochId: 'contemporanea',
+    periodLabel: 'Los Alamos, 1942 AD – Agosto 1945 AD',
+    whyItHappenedContext:
+      'Nel 1939 Albert Einstein e Leó Szilárd firmarono la lettera a Roosevelt avvertendo che la Germania nazista avrebbe potuto costruire una bomba sfruttando la fissione nucleare. Gli Stati Uniti avviarono uno sforzo industriale e scientifico segreto senza precedenti guidato da J. Robert Oppenheimer (con menti come Enrico Fermi e il giovane Richard Feynman), culminato nel test Trinity e nei bombardamenti di Hiroshima e Nagasaki.',
+    presentRepercussionsContext:
+      'Cosa resta oggi: l’equilibrio del terrore nucleare, i trattati di non proliferazione, l’energia atomica civile e il dilemma etico fondamentale dello scienziato moderno (anticipato da Frankenstein di Mary Shelley): tutto ciò che è tecnicamente possibile è anche moralmente lecito?',
+    moralTakeaway:
+      'La fisica può liberare l’energia del nucleo atomico, ma non può decidere da sola a quale fine usarla: più cresce la potenza della scienza, più diventa vitale la responsabilità etica e politica.',
+    relatedAuthorIds: ['einstein', 'feynman', 'arendt'],
+  },
+  {
+    id: 'caduta-muro-di-berlino-1989',
+    category: 'Geopolitica, Guerre & Segreti del ’900',
+    question: '9 novembre 1989: la gaffe in diretta TV che abbatté il Muro di Berlino',
+    satiricalHook:
+      'Per ventotto anni il Muro sembrò eterno, finché in una conferenza stampa serale un portavoce distratto lesse un foglietto sbagliato rispondendo «A quanto ne so, subito, immediatamente» — e in due ore la folla era già sopra il cemento armato.',
+    wikiPageTitle: 'Caduta_del_muro_di_Berlino',
+    protagonistName: 'Porta di Brandeburgo, novembre 1989',
+    protagonistWikiTitle: 'Caduta_del_muro_di_Berlino',
+    coverImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/1/1c/West_and_East_Germans_at_the_Brandenburg_Gate_in_1989.jpg',
+    epochId: 'contemporanea',
+    periodLabel: 'Berlino, 9 novembre 1989 AD',
+    whyItHappenedContext:
+      'Dietro quella notte storica c’erano anni di crisi economica irreversibile del blocco sovietico, le riforme di Gorbačëv (Glasnost e Perestrojka), l’apertura della frontiera ungherese e le manifestazioni pacifiche di Lipsia e Berlino Est. La sera del 9 novembre 1989, quando Günter Schabowski annunciò per errore l’apertura immediata dei valichi, decine di migliaia di berlinesi si riversarono ai posti di blocco e le guardie, senza ordini di sparare, alzarono le sbarre.',
+    presentRepercussionsContext:
+      'Cosa resta oggi: la fine della Guerra Fredda, la riunificazione tedesca, l’allargamento dell’Unione Europea e — in Italia — il terremoto politico che accelerò la fine della Prima Repubblica; ma anche la consapevolezza che la storia non è "finita" nel 1989, come dimostrano i nuovi conflitti geopolitici.',
+    moralTakeaway:
+      'Nessun muro riesce a sopravvivere a lungo quando un regime perde credibilità economica e legittimità civile: basta una crepa inattesa perché la richiesta pacifica di libertà lo faccia cadere in una sola notte.',
+    relatedAuthorIds: ['orwell', 'arendt', 'marx', 'bettino-craxi'],
   },
 ];

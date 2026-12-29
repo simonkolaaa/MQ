@@ -13,24 +13,42 @@ import {
   Quote,
   StudyChapter,
 } from '../core/types';
+import {
+  clearApiCache,
+  getCachedApiValue,
+  setCachedApiValue,
+} from './apiCache';
+import {
+  buildDeduplicatedStudyChapters,
+  buildWikipediaSectionUrl,
+  classifyWikiEntity,
+  cleanWikipediaSectionText,
+  suggestEpochForWikiEntry,
+  WikiSectionItem,
+} from '../core/studySteps';
+import {
+  buildDeduplicatedInquirySteps,
+  buildSpecificInquiryMoral,
+} from '../core/inquiryHelpers';
 
-const API_CACHE_PREFIX = 'mq_api_cache_v6_';
+export { clearApiCache };
 
-function getCache<T>(key: string): T | null {
+export const API_FETCH_TIMEOUT_MS = 7000;
+
+/**
+ * Wrapper fetch unificato con AbortController e timeout (default 7s)
+ * per tutte le 6 API pubbliche.
+ */
+export async function fetchWithTimeout(
+  url: string,
+  timeoutMs = API_FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const raw = localStorage.getItem(API_CACHE_PREFIX + key);
-    if (!raw) return null;
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
-
-function setCache<T>(key: string, value: T): void {
-  try {
-    localStorage.setItem(API_CACHE_PREFIX + key, JSON.stringify(value));
-  } catch {
-    // ignore storage quota
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -44,7 +62,7 @@ export interface WikiSummary {
 async function fetchFallbackPortrait(wikiTitle: string): Promise<string> {
   try {
     const itUrl = `https://it.wikipedia.org/w/api.php?action=query&titles=${wikiTitle}&prop=pageimages&piprop=thumbnail|original&pithumbsize=500&redirects=1&format=json&origin=*`;
-    const itRes = await fetch(itUrl);
+    const itRes = await fetchWithTimeout(itUrl);
     if (itRes.ok) {
       const itData = await itRes.json();
       const pages = itData?.query?.pages || {};
@@ -55,7 +73,7 @@ async function fetchFallbackPortrait(wikiTitle: string): Promise<string> {
       if (found) return found;
     }
   } catch {
-    // ignore
+    // ignore timeout/network
   }
   return '';
 }
@@ -64,11 +82,11 @@ export async function fetchWikipediaSummary(
   wikiTitle: string
 ): Promise<WikiSummary> {
   const cacheKey = `wp_sum_${wikiTitle}`;
-  const cached = getCache<WikiSummary>(cacheKey);
+  const cached = await getCachedApiValue<WikiSummary>(cacheKey);
   if (cached && cached.extract) return cached;
 
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://it.wikipedia.org/api/rest_v1/page/summary/${wikiTitle}`
     );
     if (!res.ok) throw new Error('Summary non disponibile');
@@ -87,7 +105,9 @@ export async function fetchWikipediaSummary(
       extract: data.extract || '',
       thumbnailUrl,
     };
-    setCache(cacheKey, summary);
+    if (summary.extract) {
+      await setCachedApiValue(cacheKey, summary);
+    }
     return summary;
   } catch {
     return {
@@ -120,75 +140,136 @@ export interface ParsedWikiquoteItem {
   sourceNote: string;
 }
 
+const NOISE_QUOTE_RE =
+  /^(citato in|vedi anche|voci correlate|isbn|edizione|traduzione di|opere|bibliografia|note|alessandro|francesco|giovanni\s+\d|categoria:|altri progetti|collegamenti esterni)/i;
+
+/**
+ * Parser difensivo HTML per Wikiquote:
+ * usa DOMParser quando disponibile (resistente a variazioni di nesting/classi),
+ * con fallback regex sicuro per ambienti Node/test.
+ */
+export function parseWikiquoteHtml(
+  html: string,
+  fallbackSource: string
+): ParsedWikiquoteItem[] {
+  if (!html || typeof html !== 'string') return [];
+
+  const items: ParsedWikiquoteItem[] = [];
+
+  const pushCandidate = (rawText: string, rawSource: string) => {
+    const cleaned = rawText.replace(/\[\d+\]/g, '').replace(/\s+/g, ' ').trim();
+    if (
+      cleaned.length < 28 ||
+      cleaned.length > 420 ||
+      NOISE_QUOTE_RE.test(cleaned)
+    ) {
+      return;
+    }
+
+    let cleanQuote = cleaned;
+    let sourceNote = rawSource.replace(/\[\d+\]/g, '').replace(/\s+/g, ' ').trim();
+
+    const trailingParen = cleaned.match(/^(.*?)\s*\(([^()]{3,90})\)\.?$/);
+    if (trailingParen && trailingParen[1].length >= 25) {
+      cleanQuote = trailingParen[1].trim();
+      if (!sourceNote) {
+        sourceNote = trailingParen[2].trim();
+      }
+    }
+
+    if (!items.some((existing) => existing.text === cleanQuote)) {
+      items.push({
+        text: cleanQuote,
+        sourceNote: sourceNote || fallbackSource,
+      });
+    }
+  };
+
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc
+        .querySelectorAll(
+          'table, .navbox, .toc, #toc, .catlinks, .mw-editsection, sup, style, script'
+        )
+        .forEach((el) => el.remove());
+
+      const listItems = Array.from(doc.querySelectorAll('ul > li'));
+      for (const li of listItems) {
+        if (li.closest('ul ul')) continue;
+        if (
+          li.className &&
+          /toclevel|nv-view|catlinks|gallerybox/i.test(li.className)
+        ) {
+          continue;
+        }
+
+        const nestedLi = li.querySelector('ul > li');
+        const sourceNote = nestedLi?.textContent?.trim() || '';
+
+        const clone = li.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('ul').forEach((u) => u.remove());
+        const mainText = clone.textContent || '';
+
+        pushCandidate(mainText, sourceNote);
+        if (items.length >= 18) break;
+      }
+
+      if (items.length > 0) return items;
+    } catch {
+      // Fallback al parser regex
+    }
+  }
+
+  const liRegex =
+    /<li>([\s\S]*?(?:<ul>[\s\S]*?<\/ul>[\s\S]*?)?)<\/li>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = liRegex.exec(html)) !== null) {
+    const rawLi = match[1];
+    if (
+      rawLi.includes('toclevel-') ||
+      rawLi.includes('nv-view') ||
+      rawLi.includes('catlinks')
+    ) {
+      continue;
+    }
+
+    let sourceNote = '';
+    const subLiMatch = rawLi.match(/<ul>\s*<li>([\s\S]*?)<\/li>\s*<\/ul>/i);
+    if (subLiMatch) {
+      sourceNote = cleanWikiHtmlText(subLiMatch[1]);
+    }
+
+    const mainText = cleanWikiHtmlText(rawLi);
+    pushCandidate(mainText, sourceNote);
+    if (items.length >= 18) break;
+  }
+
+  return items;
+}
+
 export async function fetchWikiquoteQuotes(
   wikiquoteTitle: string
 ): Promise<ParsedWikiquoteItem[]> {
   const cacheKey = `wq_quotes_${wikiquoteTitle}`;
-  const cached = getCache<ParsedWikiquoteItem[]>(cacheKey);
+  const cached = await getCachedApiValue<ParsedWikiquoteItem[]>(cacheKey);
   if (cached && cached.length > 0) return cached;
 
   try {
     const url = `https://it.wikiquote.org/w/api.php?action=parse&page=${wikiquoteTitle}&prop=text&format=json&origin=*&redirects=1`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return [];
     const data = await res.json();
     const html: string = data?.parse?.text?.['*'] || '';
     if (!html) return [];
 
-    const items: ParsedWikiquoteItem[] = [];
-    const liRegex = /<li>([\s\S]*?)<\/li>/gi;
-    let match: RegExpExecArray | null;
-
-    while ((match = liRegex.exec(html)) !== null) {
-      const rawLi = match[1];
-      if (
-        rawLi.includes('toclevel-') ||
-        rawLi.includes('nv-view') ||
-        rawLi.includes('catlinks')
-      ) {
-        continue;
-      }
-
-      let sourceNote = '';
-      const subLiMatch = rawLi.match(/<ul>\s*<li>([\s\S]*?)<\/li>\s*<\/ul>/i);
-      if (subLiMatch) {
-        sourceNote = cleanWikiHtmlText(subLiMatch[1]);
-      }
-
-      const mainText = cleanWikiHtmlText(rawLi);
-
-      if (
-        mainText.length < 28 ||
-        mainText.length > 420 ||
-        /^(citato in|vedi anche|voci correlate|isbn|edizione|traduzione di|opere|bibliografia|note|alessandro|francesco|giovanni\s+\d)/i.test(
-          mainText
-        )
-      ) {
-        continue;
-      }
-
-      let cleanQuote = mainText;
-      const trailingParen = mainText.match(/^(.*?)\s*\(([^()]{3,90})\)\.?$/);
-      if (trailingParen && trailingParen[1].length >= 25) {
-        cleanQuote = trailingParen[1].trim();
-        if (!sourceNote) {
-          sourceNote = trailingParen[2].trim();
-        }
-      }
-
-      if (!items.some((existing) => existing.text === cleanQuote)) {
-        items.push({
-          text: cleanQuote,
-          sourceNote:
-            sourceNote || decodeURIComponent(wikiquoteTitle.replace(/_/g, ' ')),
-        });
-      }
-
-      if (items.length >= 18) break;
-    }
+    const fallbackSource = decodeURIComponent(
+      wikiquoteTitle.replace(/_/g, ' ')
+    );
+    const items = parseWikiquoteHtml(html, fallbackSource);
 
     if (items.length > 0) {
-      setCache(cacheKey, items);
+      await setCachedApiValue(cacheKey, items);
     }
     return items;
   } catch {
@@ -196,10 +277,6 @@ export async function fetchWikiquoteQuotes(
   }
 }
 
-/**
- * Taglia il testo in modo intelligente alla fine di una frase così da restare agile,
- * diretto e mai prolisso.
- */
 function conciseParagraph(text: string, maxChars = 540): string {
   const clean = text.trim();
   if (clean.length <= maxChars) return clean;
@@ -213,14 +290,14 @@ function conciseParagraph(text: string, maxChars = 540): string {
 
 export async function fetchWikipediaSections(
   wikiTitle: string
-): Promise<{ title: string; content: string }[]> {
-  const cacheKey = `wp_sec_${wikiTitle}`;
-  const cached = getCache<{ title: string; content: string }[]>(cacheKey);
+): Promise<WikiSectionItem[]> {
+  const cacheKey = `wp_sec_v2_${wikiTitle}`;
+  const cached = await getCachedApiValue<WikiSectionItem[]>(cacheKey);
   if (cached && cached.length > 0) return cached;
 
   try {
     const url = `https://it.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${wikiTitle}&format=json&origin=*&redirects=1`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return [];
     const data = await res.json();
     const pages = data?.query?.pages || {};
@@ -228,52 +305,123 @@ export async function fetchWikipediaSections(
     const rawExtract = firstPage?.extract || '';
     if (!rawExtract) return [];
 
-    const parts = rawExtract.split(/\n==+\s*([^=]+?)\s*==+\n/);
-    const sections: { title: string; content: string }[] = [];
-
-    if (parts[0]?.trim()) {
-      sections.push({
-        title: 'Il Ritratto in Breve',
-        content: conciseParagraph(parts[0], 560),
-      });
-    }
+    const parts = rawExtract.split(/\n==\s*([^=\n]+?)\s*==\n/);
+    const sections: WikiSectionItem[] = [];
 
     for (let i = 1; i < parts.length; i += 2) {
       const secTitle = parts[i]?.trim();
-      const secBody = (parts[i + 1] || '').trim();
+      const rawBody = (parts[i + 1] || '')
+        .replace(/\n===\s*([^=\n]+?)\s*===\n/g, '\n\n$1\n')
+        .trim();
+      const cleanedFull = cleanWikipediaSectionText(rawBody);
       if (
         secTitle &&
-        secBody.length > 90 &&
-        !/^(note|bibliografia|voci correlate|altri progetti|collegamenti esterni|filmografia|discografia|onorificenze|edizioni)$/i.test(
+        cleanedFull.length > 90 &&
+        !/^(note|bibliografia|voci correlate|altri progetti|collegamenti esterni|filmografia|discografia|onorificenze|edizioni|fonti|riferimenti|galleria)$/i.test(
           secTitle
         )
       ) {
         sections.push({
           title: secTitle,
-          content: conciseParagraph(secBody, 560),
+          content: conciseParagraph(cleanedFull, 460),
+          fullContent: cleanedFull.slice(0, 4200),
         });
       }
     }
 
-    setCache(cacheKey, sections.slice(0, 6));
-    return sections.slice(0, 6);
+    const sliced = sections.slice(0, 8);
+    if (sliced.length > 0) {
+      await setCachedApiValue(cacheKey, sliced);
+    }
+    return sliced;
   } catch {
     return [];
   }
+}
+
+/**
+ * Recupera il testo completo e multi-paragrafo di una specifica sezione di Wikipedia IT
+ * (usato dal pannello interattivo "Approfondisci →" di ogni tappa, con cache IndexedDB).
+ */
+export async function fetchWikipediaSectionFullText(
+  wikiTitle: string,
+  sectionTitle?: string,
+  fallbackText?: string
+): Promise<{ paragraphs: string[]; wikiUrl: string }> {
+  const wikiUrl = buildWikipediaSectionUrl(wikiTitle, sectionTitle);
+  const cacheKey = `wp_fullsec_${wikiTitle}_${(sectionTitle || 'intro')
+    .toLowerCase()
+    .slice(0, 40)}`;
+  const cached = await getCachedApiValue<{ paragraphs: string[]; wikiUrl: string }>(
+    cacheKey
+  );
+  if (cached && cached.paragraphs.length > 0) return cached;
+
+  try {
+    if (!sectionTitle) {
+      const url = `https://it.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${wikiTitle}&format=json&origin=*&redirects=1`;
+      const res = await fetchWithTimeout(url);
+      if (res.ok) {
+        const data = await res.json();
+        const firstPage = Object.values(data?.query?.pages || {})[0] as
+          | { extract?: string }
+          | undefined;
+        const clean = cleanWikipediaSectionText(firstPage?.extract || '');
+        const paragraphs = clean
+          .split(/\n+/)
+          .map((p) => p.trim())
+          .filter((p) => p.length > 20);
+        if (paragraphs.length > 0) {
+          const result = { paragraphs, wikiUrl };
+          await setCachedApiValue(cacheKey, result);
+          return result;
+        }
+      }
+    } else {
+      const sections = await fetchWikipediaSections(wikiTitle);
+      const matched = sections.find(
+        (s) => s.title.toLowerCase() === sectionTitle.toLowerCase()
+      );
+      if (matched?.fullContent) {
+        const paragraphs = matched.fullContent
+          .split(/\n+/)
+          .map((p) => p.trim())
+          .filter((p) => p.length > 18);
+        if (paragraphs.length > 0) {
+          const result = { paragraphs, wikiUrl };
+          await setCachedApiValue(cacheKey, result);
+          return result;
+        }
+      }
+    }
+  } catch {
+    // fallback sotto
+  }
+
+  const fallbackClean = cleanWikipediaSectionText(fallbackText || '');
+  return {
+    paragraphs: fallbackClean
+      ? fallbackClean
+          .split(/\n+/)
+          .map((p) => p.trim())
+          .filter(Boolean)
+      : ['Contenuto esteso temporaneamente non raggiungibile su Wikipedia.'],
+    wikiUrl,
+  };
 }
 
 export async function fetchOpenLibraryWorks(
   authorName: string
 ): Promise<FamousWork[]> {
   const cacheKey = `ol_works_${authorName}`;
-  const cached = getCache<FamousWork[]>(cacheKey);
+  const cached = await getCachedApiValue<FamousWork[]>(cacheKey);
   if (cached && cached.length > 0) return cached;
 
   try {
     const url = `https://openlibrary.org/search.json?author=${encodeURIComponent(
       authorName
     )}&limit=5&fields=title,first_publish_year,subject`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return [];
     const data = await res.json();
     const docs = Array.isArray(data?.docs) ? data.docs : [];
@@ -299,7 +447,7 @@ export async function fetchOpenLibraryWorks(
       );
 
     if (works.length > 0) {
-      setCache(cacheKey, works);
+      await setCachedApiValue(cacheKey, works);
     }
     return works;
   } catch {
@@ -307,31 +455,87 @@ export async function fetchOpenLibraryWorks(
   }
 }
 
-export async function translateQuoteLive(
+const MYMEMORY_ERROR_RE =
+  /MYMEMORY WARNING|QUERY LENGTH LIMIT|PLEASE SELECT TWO DISTINCT|INVALID LANGUAGE|YOU USED ALL AVAILABLE FREE TRANSLATIONS/i;
+
+export function isInvalidMyMemoryResponse(
+  translated: string,
+  responseStatus?: number
+): boolean {
+  if (typeof responseStatus === 'number' && responseStatus !== 200) {
+    return true;
+  }
+  const clean = (translated || '').trim();
+  if (!clean) return true;
+  return MYMEMORY_ERROR_RE.test(clean);
+}
+
+export interface LiveTranslationResult {
+  text: string;
+  ok: boolean;
+  errorMessage?: string;
+}
+
+/**
+ * Traduzione on-demand tramite MyMemory con protezione contro rate-limit/warning:
+ * non salva mai risposte errore in cache e restituisce un esito pulito.
+ */
+export async function translateQuoteLiveDetailed(
   italianText: string,
   targetLang: 'la' | 'en' | 'fr' | 'de'
-): Promise<string> {
-  const shortKey = `${targetLang}_${italianText.slice(0, 60)}`;
-  const cached = getCache<string>(shortKey);
-  if (cached) return cached;
+): Promise<LiveTranslationResult> {
+  const shortKey = `tr_${targetLang}_${italianText.slice(0, 60)}`;
+  const cached = await getCachedApiValue<string>(shortKey);
+  if (cached && !isInvalidMyMemoryResponse(cached, 200)) {
+    return { text: cached, ok: true };
+  }
 
   try {
     const queryText = italianText.slice(0, 450);
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
       queryText
     )}&langpair=it|${targetLang}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Translation error');
-    const data = await res.json();
-    const translated: string = data?.responseData?.translatedText || '';
-    if (translated && !translated.includes('MYMEMORY WARNING')) {
-      setCache(shortKey, translated);
-      return translated;
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) {
+      return {
+        text: italianText,
+        ok: false,
+        errorMessage:
+          'Il servizio MyMemory ha risposto con un errore temporaneo. Riprova tra poco.',
+      };
     }
-    return italianText;
+
+    const data = await res.json();
+    const status = Number(data?.responseStatus ?? res.status);
+    const translated: string = data?.responseData?.translatedText || '';
+
+    if (isInvalidMyMemoryResponse(translated, status)) {
+      return {
+        text: italianText,
+        ok: false,
+        errorMessage:
+          'Limite giornaliero o errore di MyMemory raggiunto: mostrato il testo originale senza salvare errori in cache.',
+      };
+    }
+
+    await setCachedApiValue(shortKey, translated);
+    return { text: translated, ok: true };
   } catch {
-    return italianText;
+    return {
+      text: italianText,
+      ok: false,
+      errorMessage:
+        'Timeout o connessione assente verso MyMemory (7s). Mostrato il testo italiano.',
+    };
   }
+}
+
+export async function translateQuoteLive(
+  italianText: string,
+  targetLang: 'la' | 'en' | 'fr' | 'de'
+): Promise<string> {
+  const result = await translateQuoteLiveDetailed(italianText, targetLang);
+  return result.text;
 }
 
 export async function fetchDynamicHistoricalQuote(
@@ -339,7 +543,7 @@ export async function fetchDynamicHistoricalQuote(
   quoteIndex = 0
 ): Promise<Quote> {
   const cacheKey = `dyn_hist_quote_${seed.id}_${quoteIndex}`;
-  const cached = getCache<Quote>(cacheKey);
+  const cached = await getCachedApiValue<Quote>(cacheKey);
   if (cached) return cached;
 
   const [wqItems, authorSummary, eventSummary] = await Promise.all([
@@ -348,14 +552,23 @@ export async function fetchDynamicHistoricalQuote(
     fetchWikipediaSummary(seed.historicalEventWiki),
   ]);
 
+  // Priorità alle citazioni autentiche curate con fonte esatta, arricchite da Wikiquote
+  const combinedPool: ParsedWikiquoteItem[] = [
+    ...(seed.curatedQuotes || []).map((q) => ({
+      text: q.text,
+      sourceNote: q.work,
+    })),
+    ...wqItems,
+  ];
   const pickedItem =
-    wqItems.length > 0
-      ? wqItems[quoteIndex % wqItems.length]
+    combinedPool.length > 0
+      ? combinedPool[quoteIndex % combinedPool.length]
       : {
           text:
+            seed.satiricalHook ||
             authorSummary.extract.split('. ')[0] ||
             `La ricerca della verità e del senso della storia attraversa l’opera di ${seed.name}.`,
-          sourceNote: seed.name,
+          sourceNote: seed.historicalEventLabel || seed.name,
         };
 
   const words = pickedItem.text
@@ -393,7 +606,7 @@ export async function fetchDynamicHistoricalQuote(
       title: seed.historicalEventLabel,
       yearLabel: seed.yearBadge,
       description: conciseParagraph(
-        eventSummary.extract || authorSummary.extract,
+        eventSummary.extract || authorSummary.extract || seed.connectionNote,
         380
       ),
     },
@@ -407,7 +620,9 @@ export async function fetchDynamicHistoricalQuote(
     },
   };
 
-  setCache(cacheKey, builtQuote);
+  if (wqItems.length > 0 || authorSummary.extract) {
+    await setCachedApiValue(cacheKey, builtQuote);
+  }
   return builtQuote;
 }
 
@@ -415,7 +630,7 @@ export async function fetchDynamicSacredQuote(
   seed: SacredSeed
 ): Promise<Quote> {
   const cacheKey = `dyn_sacred_${seed.id}`;
-  const cached = getCache<Quote>(cacheKey);
+  const cached = await getCachedApiValue<Quote>(cacheKey);
   if (cached) return cached;
 
   const wikiContext = await fetchWikipediaSummary(seed.wikipediaTitle);
@@ -423,80 +638,87 @@ export async function fetchDynamicSacredQuote(
   if (seed.tradition === 'Corano') {
     try {
       const url = `https://api.alquran.cloud/v1/ayah/${seed.apiRef}/editions/quran-uthmani,en.transliteration,it.piccardo,en.asad,fr.hamidullah,de.bubenheim`;
-      const res = await fetch(url);
-      const json = await res.json();
-      const editions = Array.isArray(json?.data) ? json.data : [];
+      const res = await fetchWithTimeout(url);
+      if (res.ok) {
+        const json = await res.json();
+        const editions = Array.isArray(json?.data) ? json.data : [];
 
-      const arabic = editions[0]?.text || '';
-      const translit = editions[1]?.text || '';
-      const italian = editions[2]?.text || '';
-      const english = editions[3]?.text || '';
-      const french = editions[4]?.text || '';
-      const german = editions[5]?.text || '';
-      const surahName = editions[0]?.surah?.englishName || seed.title;
+        const arabic = editions[0]?.text || '';
+        const translit = editions[1]?.text || '';
+        const italian = editions[2]?.text || '';
+        const english = editions[3]?.text || '';
+        const french = editions[4]?.text || '';
+        const german = editions[5]?.text || '';
+        const surahName = editions[0]?.surah?.englishName || seed.title;
 
-      const quranQuote: Quote = {
-        id: seed.id,
-        authorId: 'corano-sapienza',
-        category: 'biblical',
-        sacredTradition: 'Corano',
-        epochId: 'biblico',
-        italianText: italian || wikiContext.extract,
-        author: seed.title,
-        authorRole: 'Tradizione Coranica',
-        work: `${seed.workLabel} (${surahName})`,
-        dateLabel: seed.dateLabel,
-        sortYear: seed.sortYear,
-        whoWas: conciseParagraph(
-          wikiContext.extract ||
-            'Sura del Corano trasmessa in arabo classico nel VII secolo AD.',
-          360
-        ),
-        meaning: `Versetto (${seed.apiRef}) nella traduzione italiana di Hamza Roberto Piccardo, affiancato dal testo arabo Uthmani originale.`,
-        tags: ['Corano', 'Arabo Classico', surahName],
-        original: arabic
-          ? {
-              language: 'Arabo Classico (Corano)',
-              text: arabic,
-              transliteration: translit,
-              literalTranslation: italian,
-            }
-          : undefined,
-        translations: {
-          latin: '',
-          english,
-          french,
-          german,
-        },
-        historicalEvent: {
-          title: `Contesto storico della ${seed.workLabel}`,
-          yearLabel: seed.dateLabel,
-          description: conciseParagraph(
-            wikiContext.extract || 'Contesto storico e filologico della Sura.',
+        const quranQuote: Quote = {
+          id: seed.id,
+          authorId: 'corano-sapienza',
+          category: 'biblical',
+          sacredTradition: 'Corano',
+          epochId: 'biblico',
+          italianText: italian || wikiContext.extract || seed.workLabel,
+          author: seed.title,
+          authorRole: 'Tradizione Coranica',
+          work: `${seed.workLabel} (${surahName})`,
+          dateLabel: seed.dateLabel,
+          sortYear: seed.sortYear,
+          whoWas: conciseParagraph(
+            wikiContext.extract ||
+              'Sura del Corano trasmessa in arabo classico nel VII secolo AD.',
             360
           ),
-        },
-        keyTerm: {
-          word: surahName,
-          language: 'Arabo Classico',
-          etymology: `Sura del Corano (${seed.apiRef})`,
-          definition:
-            wikiContext.description || 'Capitolo della rivelazione coranica.',
-        },
-      };
+          meaning: `Versetto (${seed.apiRef}) nella traduzione italiana di Hamza Roberto Piccardo, affiancato dal testo arabo Uthmani originale.`,
+          tags: ['Corano', 'Arabo Classico', surahName],
+          original: arabic
+            ? {
+                language: 'Arabo Classico (Corano)',
+                text: arabic,
+                transliteration: translit,
+                literalTranslation: italian,
+              }
+            : undefined,
+          translations: {
+            latin: '',
+            english,
+            french,
+            german,
+          },
+          historicalEvent: {
+            title: `Contesto storico della ${seed.workLabel}`,
+            yearLabel: seed.dateLabel,
+            description: conciseParagraph(
+              wikiContext.extract ||
+                'Contesto storico e filologico della Sura.',
+              360
+            ),
+          },
+          keyTerm: {
+            word: surahName,
+            language: 'Arabo Classico',
+            etymology: `Sura del Corano (${seed.apiRef})`,
+            definition:
+              wikiContext.description || 'Capitolo della rivelazione coranica.',
+          },
+        };
 
-      setCache(cacheKey, quranQuote);
-      return quranQuote;
+        if (italian || arabic) {
+          await setCachedApiValue(cacheKey, quranQuote);
+        }
+        return quranQuote;
+      }
     } catch {
-      // Fallback
+      // Fallback sotto
     }
   }
 
   const [latinRes, engRes, wqItems] = await Promise.all([
-    fetch(`https://bible-api.com/${seed.apiRef}?translation=clementine`)
+    fetchWithTimeout(
+      `https://bible-api.com/${seed.apiRef}?translation=clementine`
+    )
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
-    fetch(`https://bible-api.com/${seed.apiRef}?translation=web`)
+    fetchWithTimeout(`https://bible-api.com/${seed.apiRef}?translation=web`)
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
     fetchWikiquoteQuotes(seed.wikiquoteTitle),
@@ -506,19 +728,21 @@ export async function fetchDynamicSacredQuote(
   const englishVerse = (engRes?.text || '').replace(/\s+/g, ' ').trim();
   const italianFromWq = wqItems[0]?.text || '';
 
+  // Nessuna chiamata automatica a MyMemory in background
   const italianFinal =
     italianFromWq ||
-    (englishVerse
-      ? await translateQuoteLive(englishVerse, 'it' as never)
-      : wikiContext.extract);
+    englishVerse ||
+    wikiContext.extract ||
+    latinVerse ||
+    `${seed.title} — ${seed.workLabel}`;
 
   const bibleQuote: Quote = {
     id: seed.id,
     authorId: 'sacra-bibbia-profeti',
     category: 'biblical',
-    sacredTradition: 'Bibbia',
+    sacredTradition: seed.tradition,
     epochId: 'biblico',
-    italianText: italianFinal || latinVerse,
+    italianText: italianFinal,
     author: seed.title,
     authorRole: 'Sacre Scritture',
     work: seed.workLabel,
@@ -526,11 +750,11 @@ export async function fetchDynamicSacredQuote(
     sortYear: seed.sortYear,
     whoWas: conciseParagraph(
       wikiContext.extract ||
-        `${seed.title}, libro sapienziale e profetico della Bibbia.`,
+        `${seed.title}, libro sapienziale e profetico delle Sacre Scritture.`,
       360
     ),
-    meaning: `Passo biblico (${seed.workLabel}) accompagnato dal testo latino della Vulgata Clementina.`,
-    tags: ['Bibbia', 'Vulgata Latina', seed.title],
+    meaning: `Passo sacro (${seed.workLabel}) accompagnato dal testo latino della Vulgata Clementina.`,
+    tags: [seed.tradition, 'Vulgata Latina', seed.title],
     original: latinVerse
       ? {
           language: 'Latino',
@@ -549,7 +773,7 @@ export async function fetchDynamicSacredQuote(
       yearLabel: seed.dateLabel,
       description: conciseParagraph(
         wikiContext.extract ||
-          `Inquadramento storico e biblico per ${seed.title}.`,
+          `Inquadramento storico e filologico per ${seed.title}.`,
         360
       ),
     },
@@ -561,15 +785,20 @@ export async function fetchDynamicSacredQuote(
     },
   };
 
-  setCache(cacheKey, bibleQuote);
+  if (italianFromWq || latinVerse || englishVerse) {
+    await setCachedApiValue(cacheKey, bibleQuote);
+  }
   return bibleQuote;
 }
 
 export async function fetchAuthorFullDossier(
   seed: AuthorSeed
 ): Promise<{ profile: AuthorProfile; quotes: Quote[] }> {
-  const cacheKey = `author_dossier_v5_${seed.id}`;
-  const cached = getCache<{ profile: AuthorProfile; quotes: Quote[] }>(cacheKey);
+  const cacheKey = `author_dossier_v8_${seed.id}`;
+  const cached = await getCachedApiValue<{
+    profile: AuthorProfile;
+    quotes: Quote[];
+  }>(cacheKey);
   if (cached) return cached;
 
   const [summary, sections, eventSections, openLibWorks, wqQuotes] =
@@ -614,33 +843,55 @@ export async function fetchAuthorFullDossier(
     worksList.push({
       title: `Opere e scritti di ${seed.name}`,
       year: seed.yearBadge,
-      description: summary.description || conciseParagraph(summary.extract, 180),
+      description:
+        summary.description || conciseParagraph(summary.extract, 180),
     });
   }
 
-  // Capitoli di studio agili, mai pesanti, che aprono con il ritratto ironico/metaforico
-  const studyChapters: StudyChapter[] = [
-    {
-      chapterNumber: 1,
-      title: `Dietro il Mito: Chi era davvero ${seed.name}`,
-      content: `${seed.satiricalHook}\n\n${seed.connectionNote}`,
-    },
-    ...sections.slice(0, 3).map((sec, idx) => ({
-      chapterNumber: idx + 2,
-      title: sec.title,
-      content: sec.content,
-    })),
-  ];
+  const entityKind =
+    seed.entityKind ||
+    (seed.id.startsWith('wiki-') || seed.id.startsWith('disc-')
+      ? classifyWikiEntity(seed.name, summary.description, summary.extract)
+      : 'person');
 
-  if (eventSections.length > 0) {
-    studyChapters.push({
-      chapterNumber: studyChapters.length + 1,
-      title: `Il Fatto Chiave: ${seed.historicalEventLabel}`,
-      content: conciseParagraph(eventSections[0].content, 580),
-    });
-  }
+  const studyChapters: StudyChapter[] =
+    seed.savedChapters && seed.savedChapters.length >= 2 && sections.length === 0
+      ? seed.savedChapters
+      : buildDeduplicatedStudyChapters({
+          seed,
+          entityKind,
+          summaryExtract: summary.extract,
+          sections,
+          eventSections,
+        });
 
-  const builtQuotes: Quote[] = wqQuotes.slice(0, 6).map((item, idx) => ({
+  const curatedMapped: ParsedWikiquoteItem[] = (seed.curatedQuotes || []).map(
+    (q) => ({
+      text: q.text,
+      sourceNote: q.work,
+    })
+  );
+  const seenQuoteKeys = new Set(
+    curatedMapped.map((q) => q.text.slice(0, 36).toLowerCase())
+  );
+  const extraWq = wqQuotes.filter((q) => {
+    const k = q.text.slice(0, 36).toLowerCase();
+    if (seenQuoteKeys.has(k)) return false;
+    seenQuoteKeys.add(k);
+    return true;
+  });
+
+  const fallbackQuotes: ParsedWikiquoteItem[] =
+    curatedMapped.length > 0 || extraWq.length > 0
+      ? [...curatedMapped, ...extraWq.slice(0, 3)].slice(0, 7)
+      : [
+          {
+            text: seed.satiricalHook,
+            sourceNote: seed.historicalEventLabel,
+          },
+        ];
+
+  const builtQuotes: Quote[] = fallbackQuotes.map((item, idx) => ({
     id: `${seed.id}-live-${idx}`,
     authorId: seed.id,
     category: 'historical',
@@ -688,7 +939,7 @@ export async function fetchAuthorFullDossier(
     yearBadge: seed.yearBadge,
     lifeSpan: seed.lifeSpan,
     sortYear: seed.sortYear,
-    portraitUrl: summary.thumbnailUrl,
+    portraitUrl: seed.portraitUrl || summary.thumbnailUrl,
     portraitCaption: `Ritratto storico (${seed.name})`,
     satiricalHook: seed.satiricalHook,
     simonNote: seed.simonNote,
@@ -702,15 +953,22 @@ export async function fetchAuthorFullDossier(
       summary.extract || `${seed.name}, ${summary.description}.`,
       420
     ),
+    signatureWork: seed.signatureWork,
+    coreThesis: seed.coreThesis,
+    methodApproach: seed.methodApproach,
     famousWorks: worksList,
     unusualPersonalFact:
       seed.satiricalHook ||
       conciseParagraph(unusualSection?.content || summary.extract, 420),
     studyChapters,
+    entityKind,
+    sourceUrl: seed.sourceUrl || `https://it.wikipedia.org/wiki/${seed.wikiTitle}`,
   };
 
   const result = { profile, quotes: builtQuotes };
-  setCache(cacheKey, result);
+  if (summary.extract || wqQuotes.length > 0) {
+    await setCachedApiValue(cacheKey, result);
+  }
   return result;
 }
 
@@ -718,14 +976,14 @@ export async function discoverAuthorsFromWikiCategory(
   category: WikiDiscoveryCategory
 ): Promise<AuthorSeed[]> {
   const cacheKey = `wiki_cat_disc_${category.id}`;
-  const cached = getCache<AuthorSeed[]>(cacheKey);
+  const cached = await getCachedApiValue<AuthorSeed[]>(cacheKey);
   if (cached && cached.length > 0) return cached;
 
   try {
     const url = `https://it.wikipedia.org/w/api.php?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(
       category.wikiCategory
     )}&gcmnamespace=0&gcmlimit=18&prop=pageimages|extracts&exintro=1&explaintext=1&exchars=220&piprop=thumbnail&pithumbsize=400&format=json&origin=*`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return [];
     const data = await res.json();
     const pagesObj = data?.query?.pages || {};
@@ -767,7 +1025,9 @@ export async function discoverAuthorsFromWikiCategory(
         epochId: category.defaultEpochId,
         subfolderId: category.defaultSubfolderId,
         yearBadge:
-          category.defaultEpochId === 'antichita' ? 'Antichità a.C.' : 'Età Moderna / AD',
+          category.defaultEpochId === 'antichita'
+            ? 'Antichità a.C.'
+            : 'Età Moderna / AD',
         lifeSpan:
           firstSentence.length > 100
             ? firstSentence.slice(0, 100) + '...'
@@ -780,11 +1040,27 @@ export async function discoverAuthorsFromWikiCategory(
           `${title}, pensatore scoperto ed entrato nella linea del tempo.`,
         connectionNote: `Collegato alla corrente "${category.label}".`,
         connectedAuthorIds: ['kant', 'nietzsche', 'socrate'],
+        portraitUrl: p.thumbnail?.source,
+        signatureWork: {
+          title: `Opere principali di ${title}`,
+          period:
+            category.defaultEpochId === 'antichita'
+              ? 'Antichità'
+              : 'Età Moderna',
+          whyItMatters:
+            firstSentence ||
+            `Contributo storico e filosofico di ${title} nella tradizione ${category.label}.`,
+        },
+        coreThesis:
+          firstSentence ||
+          `Contributo di ${title} al dibattito della corrente ${category.label}.`,
+        methodApproach: `Indagine e scrittura nella tradizione ${category.label}.`,
+        curatedQuotes: [],
       });
     }
 
     if (discovered.length > 0) {
-      setCache(cacheKey, discovered);
+      await setCachedApiValue(cacheKey, discovered);
     }
     return discovered;
   } catch {
@@ -799,7 +1075,7 @@ export async function searchAndCreateAuthorFromWiki(
     const url = `https://it.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
       searchQuery
     )}&srlimit=1&format=json&origin=*`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) return null;
     const data = await res.json();
     const firstHit = data?.query?.search?.[0];
@@ -808,19 +1084,25 @@ export async function searchAndCreateAuthorFromWiki(
     const title: string = firstHit.title;
     const wikiSlug = encodeURIComponent(title.replace(/\s+/g, '_'));
     const summary = await fetchWikipediaSummary(wikiSlug);
+    const entityKind = classifyWikiEntity(
+      summary.title,
+      summary.description,
+      summary.extract
+    );
+    const suggested = suggestEpochForWikiEntry(
+      summary.title,
+      summary.description,
+      summary.extract
+    );
 
-    return {
-      id: `wiki-${title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')}`,
-      name: summary.title,
-      wikiTitle: wikiSlug,
-      wikiquoteTitle: wikiSlug,
-      nationality: 'Internazionale',
-      profession: /pittore|scultore|artista|architetto/i.test(
-        summary.description
-      )
+    const profession =
+      entityKind !== 'person'
+        ? entityKind === 'event'
+          ? 'Storico, Politico e Statista'
+          : entityKind === 'concept'
+          ? 'Scienziato e Pensatore'
+          : 'Scrittore e Poeta'
+        : /pittore|scultore|artista|architetto/i.test(summary.description)
         ? 'Pittore, Artista e Genio Universale'
         : /filosof/i.test(summary.description)
         ? 'Filosofo'
@@ -830,17 +1112,52 @@ export async function searchAndCreateAuthorFromWiki(
             summary.description
           )
         ? 'Storico, Politico e Statista'
-        : 'Scrittore e Poeta',
-      epochId: 'contemporanea',
-      subfolderId: 'novecento-satira-potere-repubblica',
-      yearBadge: 'Archivio Storico',
-      lifeSpan: summary.description,
-      sortYear: 1900,
+        : /fisic|scienziat|matematic|biolog|astron/i.test(summary.description)
+        ? 'Scienziato e Pensatore'
+        : 'Scrittore e Poeta';
+
+    return {
+      id: `wiki-${title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')}`,
+      name: summary.title,
+      wikiTitle: wikiSlug,
+      wikiquoteTitle: wikiSlug,
+      nationality:
+        entityKind === 'person' ? 'Internazionale' : 'Patrimonio Culturale',
+      profession,
+      epochId: suggested.epochId,
+      subfolderId: suggested.subfolderId,
+      yearBadge: suggested.yearBadge,
+      lifeSpan: summary.description || 'Voce enciclopedica da Wikipedia IT',
+      sortYear: suggested.sortYear,
       historicalEventWiki: wikiSlug,
-      historicalEventLabel: `Pensiero, vita e contesto storico di ${summary.title}`,
-      satiricalHook: conciseParagraph(summary.extract, 340),
-      connectionNote: `Voce aggiunta alla linea del tempo.`,
-      connectedAuthorIds: ['nietzsche', 'kant', 'socrate'],
+      historicalEventLabel:
+        entityKind === 'person'
+          ? `Pensiero, vita e contesto storico di ${summary.title}`
+          : `${summary.title} · ${summary.description || 'Approfondimento storico e culturale'}`,
+      satiricalHook: conciseParagraph(summary.extract, 380),
+      connectionNote: summary.description
+        ? `${summary.title}: ${summary.description}.`
+        : `Approfondimento enciclopedico su ${summary.title} tratto da Wikipedia IT.`,
+      connectedAuthorIds: [],
+      portraitUrl: summary.thumbnailUrl || undefined,
+      entityKind,
+      sourceUrl: `https://it.wikipedia.org/wiki/${wikiSlug}`,
+      signatureWork: {
+        title:
+          entityKind === 'person'
+            ? `Opere e contributi di ${summary.title}`
+            : summary.title,
+        period: suggested.yearBadge,
+        whyItMatters: conciseParagraph(summary.extract, 240),
+      },
+      coreThesis: conciseParagraph(summary.extract, 200),
+      methodApproach:
+        summary.description ||
+        `Voce consultata da Wikipedia IT (${suggested.yearBadge}).`,
+      curatedQuotes: [],
     };
   } catch {
     return null;
@@ -851,10 +1168,10 @@ export async function fetchDynamicHistoricalInquiry(
   seedOrQuestion: InquirySeed | string
 ): Promise<HistoricalInquiry> {
   const isString = typeof seedOrQuestion === 'string';
-  const cacheKey = `dyn_inq_v5_${
+  const cacheKey = `dyn_inq_v8_${
     isString ? seedOrQuestion.toLowerCase().trim() : seedOrQuestion.id
   }`;
-  const cached = getCache<HistoricalInquiry>(cacheKey);
+  const cached = await getCachedApiValue<HistoricalInquiry>(cacheKey);
   if (cached) return cached;
 
   let wikiTitle = isString ? '' : seedOrQuestion.wikiPageTitle;
@@ -867,13 +1184,17 @@ export async function fetchDynamicHistoricalInquiry(
         ''
       )
       .trim();
-    const searchUrl = `https://it.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-      cleanedSearch
-    )}&srlimit=1&format=json&origin=*`;
-    const searchRes = await fetch(searchUrl);
-    const searchData = await searchRes.json();
-    const hitTitle = searchData?.query?.search?.[0]?.title || cleanedSearch;
-    wikiTitle = encodeURIComponent(hitTitle.replace(/\s+/g, '_'));
+    try {
+      const searchUrl = `https://it.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        cleanedSearch
+      )}&srlimit=1&format=json&origin=*`;
+      const searchRes = await fetchWithTimeout(searchUrl);
+      const searchData = searchRes.ok ? await searchRes.json() : null;
+      const hitTitle = searchData?.query?.search?.[0]?.title || cleanedSearch;
+      wikiTitle = encodeURIComponent(hitTitle.replace(/\s+/g, '_'));
+    } catch {
+      wikiTitle = encodeURIComponent(cleanedSearch.replace(/\s+/g, '_'));
+    }
   }
 
   const protagonistWiki = isString
@@ -889,26 +1210,10 @@ export async function fetchDynamicHistoricalInquiry(
   ]);
 
   const portraitUrl =
-    protagonistSummary?.thumbnailUrl || summary.thumbnailUrl || '';
-
-  const steps: InquiryStep[] = sections.slice(0, 4).map((sec, idx) => ({
-    stepNumber: idx + 1,
-    phaseTitle: sec.title,
-    chronology: `Atto ${idx + 1}`,
-    explanation: conciseParagraph(sec.content, 440),
-  }));
-
-  if (steps.length === 0) {
-    steps.push({
-      stepNumber: 1,
-      phaseTitle: summary.title,
-      chronology: 'Atto 1',
-      explanation: conciseParagraph(
-        summary.extract || 'Spiegazione e ricostruzione storica.',
-        440
-      ),
-    });
-  }
+    (!isString && seedOrQuestion.coverImageUrl) ||
+    protagonistSummary?.thumbnailUrl ||
+    summary.thumbnailUrl ||
+    '';
 
   const causesSection = sections.find((s) =>
     /origini|cause|contesto|premesse|storia|antefatti/i.test(s.title)
@@ -931,25 +1236,95 @@ export async function fetchDynamicHistoricalInquiry(
   const presentRepercussions = isString
     ? conciseParagraph(
         consequencesSection?.content ||
-          `Ancora oggi "${summary.title}" condiziona le regole, la politica e il modo in cui interpretiamo le crisi contemporanee.`,
+          `L’eco di "${summary.title}" continua a orientare il modo in cui leggiamo conflitti, potere e memoria culturale nel presente.`,
         480
       )
     : seedOrQuestion.presentRepercussionsContext;
 
+  const steps: InquiryStep[] = buildDeduplicatedInquirySteps({
+    title: summary.title || questionText,
+    wikiTitle,
+    summaryExtract: summary.extract,
+    whyItHappened,
+    sections,
+  });
+
   const satiricalHook = isString
-    ? `La storia ha sempre più fantasia dei romanzieri: ecco come si è arrivati a "${summary.title}".`
+    ? summary.description
+      ? `${summary.title}: ${summary.description}.`
+      : `Dietro "${summary.title}" si intrecciano cause profonde, scelte decisive e conseguenze durature.`
     : seedOrQuestion.satiricalHook;
 
+  const dynamicRelatedAuthors = isString
+    ? (() => {
+        const hay = `${summary.title} ${summary.description} ${summary.extract}`.toLowerCase();
+        const directMatches = AUTHOR_SEEDS.filter((a) => {
+          const tokens = a.name
+            .toLowerCase()
+            .replace(/[^a-zà-ù\s]/gi, ' ')
+            .split(/\s+/)
+            .filter((t) => t.length >= 5);
+          const surname = tokens[tokens.length - 1];
+          return (
+            hay.includes(a.name.toLowerCase()) ||
+            (surname && new RegExp(`\\b${surname}\\b`, 'i').test(hay))
+          );
+        })
+          .slice(0, 4)
+          .map((a) => a.id);
+
+        if (directMatches.length > 0) return directMatches;
+        if (/troia|iliade|odissea|mito|achei|achille|ulisse/i.test(hay)) {
+          return ['omero', 'virgilio', 'tucidide'];
+        }
+        if (/cosmo|stelle|fisic|quantist|univers|atom|scienz|pianet|astron/i.test(hay)) {
+          return ['galileo', 'isaac-newton', 'einstein', 'feynman'];
+        }
+        if (/econom|banche|crisi|mercat|lavoro|finanz|industri/i.test(hay)) {
+          return ['adam-smith', 'marx'];
+        }
+        if (/guerr|imper|battagl|esercit|roma|senat|repubblic/i.test(hay)) {
+          return ['tucidide', 'sun-tzu', 'machiavelli'];
+        }
+        return ['tucidide', 'machiavelli', 'arendt'];
+      })()
+    : seedOrQuestion.relatedAuthorIds;
+
+  const philosophicalTakeaway = isString
+    ? buildSpecificInquiryMoral({
+        title: summary.title || questionText,
+        description: summary.description,
+        extract: summary.extract,
+      })
+    : seedOrQuestion.moralTakeaway;
+
+  const suggestedForSearch = isString
+    ? suggestEpochForWikiEntry(
+        summary.title || questionText,
+        summary.description,
+        summary.extract
+      )
+    : null;
+
   const inquiry: HistoricalInquiry = {
-    id: isString ? `live-inq-${Date.now()}` : seedOrQuestion.id,
+    id: isString
+      ? `live-inq-${(summary.title || questionText)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')}`
+      : seedOrQuestion.id,
     category: isString
       ? 'Potere, Congiure & Rivoluzioni'
       : seedOrQuestion.category,
-    question: questionText,
+    question: isString ? summary.title || questionText : questionText,
     subtitle: `${summary.title} — ${summary.description}`,
     satiricalHook,
-    epochId: isString ? 'contemporanea' : seedOrQuestion.epochId,
-    periodLabel: isString ? summary.title : seedOrQuestion.periodLabel,
+    epochId: isString
+      ? suggestedForSearch?.epochId || 'contemporanea'
+      : seedOrQuestion.epochId,
+    periodLabel: isString
+      ? suggestedForSearch?.yearBadge || summary.title
+      : seedOrQuestion.periodLabel,
     protagonistName: isString
       ? summary.title
       : seedOrQuestion.protagonistName,
@@ -962,16 +1337,16 @@ export async function fetchDynamicHistoricalInquiry(
     ),
     steps,
     presentRepercussions,
-    philosophicalTakeaway: `La lezione di "${summary.title}": cambiano i secoli, le parrucche e le tecnologie, ma le debolezze, le ambizioni e le sviste degli esseri umani seguono sempre lo stesso copione.`,
+    philosophicalTakeaway,
     relatedQuoteIds: [],
-    relatedAuthorIds: isString
-      ? AUTHOR_SEEDS.filter((a) =>
-          summary.extract.toLowerCase().includes(a.name.toLowerCase())
-        ).map((a) => a.id)
-      : seedOrQuestion.relatedAuthorIds,
+    relatedAuthorIds: dynamicRelatedAuthors,
     tags: [summary.title, 'Perché è successo?'],
+    isCustom: isString,
+    sourceUrl: buildWikipediaSectionUrl(wikiTitle),
   };
 
-  setCache(cacheKey, inquiry);
+  if (summary.extract || !isString) {
+    await setCachedApiValue(cacheKey, inquiry);
+  }
   return inquiry;
 }

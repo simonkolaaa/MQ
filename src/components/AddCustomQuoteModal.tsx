@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { EPOCHS } from '../data/seeds';
 import {
@@ -44,6 +44,22 @@ export const AddCustomQuoteModal: React.FC<AddCustomQuoteModalProps> = ({
   const [meaning, setMeaning] = useState('');
   const [keyWord, setKeyWord] = useState('');
   const [keyDefinition, setKeyDefinition] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -112,27 +128,46 @@ export const AddCustomQuoteModal: React.FC<AddCustomQuoteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bento-card w-full max-w-2xl p-6 md:p-8 max-h-[90vh] overflow-y-auto space-y-5">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Aggiungi una citazione o un passo sacro"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/65 backdrop-blur-xs"
+    >
+      <div
+        style={{
+          paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+        }}
+        className="w-full sm:max-w-2xl h-[96dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl p-5 sm:p-8 space-y-5"
+      >
+        <div
+          style={{
+            paddingTop: 'env(safe-area-inset-top)',
+          }}
+          className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4"
+        >
           <div>
             <span className="font-mono-meta text-xs uppercase tracking-wider text-[var(--accent-gold)]">
               Nuova Voce d’Archivio
             </span>
-            <h3 className="font-serif-editorial text-2xl md:text-3xl m-0">
+            <h3 className="font-serif-editorial text-2xl sm:text-3xl m-0">
               Aggiungi una Citazione o un Passo Sacro
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+            aria-label="Chiudi modale"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+        <form onSubmit={handleSubmit} className="space-y-4 text-base">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-mono-meta text-xs mb-1 text-[var(--text-muted)]">
@@ -419,17 +454,17 @@ export const AddCustomQuoteModal: React.FC<AddCustomQuoteModalProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-[var(--border-subtle)]">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-[var(--border-subtle)] text-xs font-mono-meta uppercase cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-subtle)] text-xs font-mono-meta uppercase cursor-pointer"
             >
               Annulla
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[var(--text-main)] text-[var(--bg-surface)] text-xs font-mono-meta uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[var(--text-main)] text-[var(--bg-surface)] text-xs font-mono-meta uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Salva nella Raccolta

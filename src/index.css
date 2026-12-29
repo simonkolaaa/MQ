@@ -42,13 +42,58 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
   background-color: var(--bg-page);
   color: var(--text-main);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Impedisce lo zoom automatico su iOS Safari per tutti i controlli form */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+/* Nasconde l'icona calendario duplicata nativa mantenendo cliccabile il picker */
+.date-input-clean {
+  position: relative;
+}
+
+.date-input-clean::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Scrollbar invisibile per le pillole orizzontali su mobile */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Protezione testi RTL (arabo/ebraico) da overflow orizzontale */
+.rtl-safe {
+  direction: rtl;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .font-serif-editorial {
@@ -179,4 +224,130 @@ body {
 
 .warp-tunnel-out {
   animation: warpBeamZoomOut 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes solarPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.09);
+    opacity: 1;
+  }
+}
+
+.solar-core-glow {
+  background: radial-gradient(
+    circle at 38% 36%,
+    #fffbeb 0%,
+    #fde68a 22%,
+    #f59e0b 52%,
+    #d97706 78%,
+    #9a3412 100%
+  );
+  box-shadow:
+    0 0 28px 6px rgba(254, 240, 138, 0.65),
+    0 0 72px 22px rgba(245, 158, 11, 0.45),
+    0 0 130px 44px rgba(217, 119, 6, 0.22);
+}
+
+.solar-corona {
+  background: radial-gradient(
+    circle,
+    rgba(251, 191, 36, 0.34) 0%,
+    rgba(234, 88, 12, 0.14) 45%,
+    transparent 72%
+  );
+  animation: solarPulse 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Stile editoriale custom per i tour guidati driver.js */
+.driver-popover.mq-driver-popover {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.45);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 1rem 1.1rem;
+}
+
+.driver-popover.mq-driver-popover .driver-popover-title {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text-main);
+  margin-bottom: 0.35rem;
+}
+
+.driver-popover.mq-driver-popover .driver-popover-description {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.driver-popover.mq-driver-popover .driver-popover-progress-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent-gold);
+}
+
+.driver-popover.mq-driver-popover .driver-popover-footer {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.driver-popover.mq-driver-popover button.driver-popover-next-btn,
+.driver-popover.mq-driver-popover button.driver-popover-prev-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  text-shadow: none;
+  border-radius: 0.65rem;
+  padding: 0.45rem 0.75rem;
+  min-height: 36px;
+}
+
+.driver-popover.mq-driver-popover button.driver-popover-next-btn {
+  background-color: var(--text-main);
+  color: var(--bg-surface);
+  border: 1px solid var(--text-main);
+}
+
+.driver-popover.mq-driver-popover button.driver-popover-prev-btn {
+  background-color: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+}
+
+.driver-popover.mq-driver-popover button.mq-tour-dismiss-btn {
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-faint);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.driver-popover.mq-driver-popover button.mq-tour-dismiss-btn:hover {
+  color: var(--text-main);
 }

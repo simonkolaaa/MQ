@@ -9,9 +9,15 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "update:investigations": "node --env-file-if-exists=.env scripts/update-investigations.mjs"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@fontsource/plus-jakarta-sans": "^6.0.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "driver.js": "^1.14.0",
     "lucide-react": "^1.16.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

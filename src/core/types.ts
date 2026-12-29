@@ -113,16 +113,33 @@ export interface Quote {
   isCustom?: boolean;
 }
 
+export interface SignatureWork {
+  title: string;
+  period: string;
+  whyItMatters: string;
+}
+
+export interface CuratedQuoteItem {
+  text: string;
+  work: string;
+}
+
 export interface FamousWork {
   title: string;
   year: string;
   description: string;
 }
 
+export type EntityKind = 'person' | 'place' | 'myth' | 'event' | 'concept';
+
 export interface StudyChapter {
   chapterNumber: number;
   title: string;
   content: string;
+  fullContent?: string;
+  wikiTitle?: string;
+  wikiSectionTitle?: string;
+  wikiSectionUrl?: string;
 }
 
 export interface AuthorProfile {
@@ -143,9 +160,14 @@ export interface AuthorProfile {
   connectedAuthorIds: string[];
   periodDefinition: string;
   biography: string;
+  signatureWork: SignatureWork;
+  coreThesis: string;
+  methodApproach: string;
   famousWorks: FamousWork[];
   unusualPersonalFact: string;
   studyChapters: StudyChapter[];
+  entityKind?: EntityKind;
+  sourceUrl?: string;
 }
 
 export interface AuthorFilters {
@@ -162,6 +184,10 @@ export interface InquiryStep {
   phaseTitle: string;
   chronology: string;
   explanation: string;
+  fullContent?: string;
+  wikiTitle?: string;
+  wikiSectionTitle?: string;
+  wikiSectionUrl?: string;
 }
 
 export interface HistoricalInquiry {
@@ -184,6 +210,7 @@ export interface HistoricalInquiry {
   relatedAuthorIds: string[];
   tags: string[];
   isCustom?: boolean;
+  sourceUrl?: string;
 }
 
 export interface UserQuoteRecord {

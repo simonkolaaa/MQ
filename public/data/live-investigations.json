@@ -1,0 +1,149 @@
+{
+  "updatedAt": "2026-12-29T11:56:40.552Z",
+  "items": [
+    {
+      "id": "crisi-cuba-escalation-internazionale",
+      "title": "Crisi a Cuba: attacchi Usa, tensioni internazionali e reazioni globali",
+      "category": "Geopolitica",
+      "publishedAt": "2026-12-29",
+      "summary": "Gli attacchi aerei condotti dagli Stati Uniti contro L'Avana hanno innescato una forte escalation diplomatica e reazioni a catena in tutto il mondo. Diversi leader internazionali, tra cui i rappresentanti di Regno Unito, Australia e Cina, hanno espresso preoccupazione e chiesto moderazione e rispetto del diritto internazionale.",
+      "confirmedFacts": [
+        "Gli Stati Uniti hanno effettuato attacchi aerei a L'Avana, provocando reazioni internazionali.",
+        "Il ministro degli Esteri britannico Ed Miliband ha dichiarato che il Regno Unito non può sostenere l'attacco.",
+        "La Cina ha avvertito che l'attacco mette a rischio la pace nei Caraibi e nell'America Latina."
+      ],
+      "hypotheses": [
+        {
+          "label": "Isolamento diplomatico",
+          "stance": "Pressione multilaterale",
+          "explanation": "Le critiche crescenti degli alleati occidentali potrebbero costringere Washington a riconsiderare la propria strategia nell'area caraibica."
+        },
+        {
+          "label": "Irrigidimento interno",
+          "stance": "Resistenza del regime",
+          "explanation": "La leadership cubana potrebbe sfruttare la crisi esterna per compattare il fronte interno e reprimere ulteriormente l'opposizione politica."
+        }
+      ],
+      "imageSearchQuery": "Havana skyline Cuba architecture",
+      "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/DJI_0197_crp_wiki.jpg/960px-DJI_0197_crp_wiki.jpg",
+      "imageCredit": "Wikimedia Commons · Havana",
+      "sources": [
+        {
+          "name": "ANSA Mondo",
+          "url": "https://www.ansa.it/sito/notizie/mondo/americalatina/2026/12/29/lopposizione-a-cuba-almeno-4-attivisti-arrestati-nelle-ultime-ore_8a7a222f-ce71-43c3-ae3d-d5639cf2b265.html"
+        },
+        {
+          "name": "The Guardian World",
+          "url": "https://www.theguardian.com/us-news/2026/dec/29/first-thing-cuba-says-nobody-here-surrenders-as-trump-threatens-further-attacks"
+        }
+      ]
+    },
+    {
+      "id": "tragedia-stadio-cameroon",
+      "title": "Tragedia in Camerun: 21 morti nella calca prima del concerto",
+      "category": "Società",
+      "publishedAt": "2026-12-29",
+      "summary": "Almeno 21 persone sono morte e decine sono rimaste ferite in una calca avvenuta fuori dallo stadio militare Ngoa-Ekelle a Yaoundé, in Camerun. L'afflusso massiccio di fan in attesa di assistere al concerto del rapper francese Tiakola ha superato la capienza della struttura.",
+      "confirmedFacts": [
+        "Ventuno persone hanno perso la vita a causa di una calca in un impianto sportivo a Yaoundé.",
+        "L'incidente è avvenuto prima di un concerto del rapper Tiakola.",
+        "Le autorità locali hanno evidenziato che l'affluenza ha superato la capienza massima del sito."
+      ],
+      "hypotheses": [
+        {
+          "label": "Rafforzamento dei controlli",
+          "stance": "Sicurezza eventi",
+          "explanation": "L'incidente potrebbe spingere le autorità locali a imporre standard di sicurezza e gestione degli accessi molto più rigidi per i grandi eventi."
+        },
+        {
+          "label": "Revisione organizzativa",
+          "stance": "Responsabilità degli enti",
+          "explanation": "La detenzione degli organizzatori solleverà interrogativi giuridici sulla gestione degli spazi pubblici e sulla vendita dei biglietti."
+        }
+      ],
+      "imageSearchQuery": "Yaounde stadium Cameroon crowd",
+      "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/09_janvier_2022_Lancement_CAN_2021-2.jpg/960px-09_janvier_2022_Lancement_CAN_2021-2.jpg",
+      "imageCredit": "Wikimedia Commons · 2022 Yaoundé stadium crowd crush",
+      "sources": [
+        {
+          "name": "BBC World",
+          "url": "https://www.bbc.co.uk/news/articles/c3n0019vj08do"
+        },
+        {
+          "name": "The Guardian World",
+          "url": "https://www.theguardian.com/world/2026/dec/27/stadium-crush-tiakola-french-rapper-cameroon"
+        }
+      ]
+    },
+    {
+      "id": "ucraina-russia-scambio-prigionieri",
+      "title": "Ucraina e Russia: annunciato uno scambio di 700 prigionieri",
+      "category": "Geopolitica",
+      "publishedAt": "2026-12-29",
+      "summary": "Ucraina e Russia hanno concordato uno scambio di 700 prigionieri di guerra che avrà luogo nel corso della settimana. L'operazione, pianificata tra mercoledì e giovedì, fa seguito a un'intesa raggiunta sulle liste dei detenuti.",
+      "confirmedFacts": [
+        "È stato annunciato uno scambio complessivo di 700 prigionieri tra Ucraina e Russia.",
+        "L'operazione è prevista tra mercoledì e giovedì della settimana corrente.",
+        "Le parti hanno trovato un accordo definitivo sulle liste dei nominativi coinvolti."
+      ],
+      "hypotheses": [
+        {
+          "label": "Canali umanitari",
+          "stance": "Negoziazioni mirate",
+          "explanation": "Lo scambio dimostra che la diplomazia tecnica e umanitaria può ancora funzionare nonostante il protrarsi del conflitto armato."
+        },
+        {
+          "label": "Segnale politico",
+          "stance": "Distensione limitata",
+          "explanation": "L'accordo potrebbe rappresentare un gesto isolato volto a rispondere a pressioni internazionali senza implicare una tregua più ampia."
+        }
+      ],
+      "imageSearchQuery": "Ukraine Russia border diplomacy flags",
+      "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Anti-terrorist_operation_in_eastern_Ukraine_%28War_Ukraine%29_%2827843153986%29.jpg/960px-Anti-terrorist_operation_in_eastern_Ukraine_%28War_Ukraine%29_%2827843153986%29.jpg",
+      "imageCredit": "Wikimedia Commons · Russo-Ukrainian war",
+      "sources": [
+        {
+          "name": "ANSA Mondo",
+          "url": "https://www.ansa.it/sito/notizie/mondo/europa/2026/12/29/ucraina-e-russia-annunciano-uno-scambio-di-700-prigionieri-questa-settimana_b92d5776-a2ee-4b31-aa8f-fb66aab65d6c.html"
+        }
+      ]
+    },
+    {
+      "id": "manovra-bilancio-senato",
+      "title": "Manovra economica in Senato: il governo pone la questione di fiducia",
+      "category": "Economia & Mercati",
+      "publishedAt": "2026-12-29",
+      "summary": "L'aula del Senato è impegnata nel dibattito sulla manovra di bilancio, con il governo che ha posto la questione di fiducia. Le votazioni finali e l'esame dei provvedimenti collegati si concluderanno con le dichiarazioni di voto e la chiama in aula.",
+      "confirmedFacts": [
+        "Il governo ha posto la fiducia sulla manovra finanziaria in discussione al Senato.",
+        "Le dichiarazioni di voto e l'iter di approvazione si svolgono tra il 28 e il 29 dicembre.",
+        "Il Senato ha inoltre approvato le dimissioni dei senatori Garavaglia e Giusy Versace."
+      ],
+      "hypotheses": [
+        {
+          "label": "Chiusura parlamentare",
+          "stance": "Approvazione rapida",
+          "explanation": "Il ricorso alla fiducia garantisce l'approvazione definitiva della manovra entro i termini stabiliti senza ulteriori emendamenti."
+        },
+        {
+          "label": "Scontro politico",
+          "stance": "Tensioni con l'opposizione",
+          "explanation": "L'uso ripetuto dello strumento della fiducia alimenterà le proteste delle opposizioni riguardo al confronto democratico in Parlamento."
+        }
+      ],
+      "imageSearchQuery": "Italian Senate Rome Palazzo Madama",
+      "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Palazzo_Madama_%28Roma%29.jpg/960px-Palazzo_Madama_%28Roma%29.jpg",
+      "imageCredit": "Wikimedia Commons · Palazzo Madama, Rome",
+      "sources": [
+        {
+          "name": "ANSA Politica",
+          "url": "https://www.ansa.it/sito/notizie/politica/2026/12/29/in-aula-al-senato-il-dibattito-sulla-manovra-oggi-la-fiducia_cd7eed74-3db6-4304-8962-b8f11412c5f0.html"
+        },
+        {
+          "name": "ANSA Politica",
+          "url": "https://www.ansa.it/sito/notizie/politica/2026/12/29/laula-del-senato-approva-le-dimissioni-di-garavaglia-e-giusy-versace_781fc392-9a9b-4f35-84a0-ce3980c3fe00.html"
+        }
+      ]
+    }
+  ]
+}

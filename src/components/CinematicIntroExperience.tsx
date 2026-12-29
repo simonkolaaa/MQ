@@ -1,24 +1,52 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Sparkles } from 'lucide-react';
+
+declare global {
+  interface Window {
+    __mqIntroPlayed?: boolean;
+  }
+}
 
 interface CinematicIntroExperienceProps {
   onSelectSection: (
-    tab: 'daily' | 'authors' | 'inquiries' | 'journal' | 'collection'
+    tab:
+      | 'daily'
+      | 'authors'
+      | 'symposium'
+      | 'compare'
+      | 'influences'
+      | 'inquiries'
+      | 'journal'
+      | 'collection'
   ) => void;
   onTriggerWarp: () => void;
   onDismissIntro: () => void;
 }
 
 /**
- * Intro Cinematografica Dinamica 3D:
- * 1) Preloader rapido "Memorable Quotes · made by Simon Kola"
- * 2) Volo 3D continuo guidato dallo scroll (il titolo si apre in due, le 3 porte fluttuano
- *    nello spazio 3D venendoti incontro in tempo reale ad ogni millimetro di scroll,
- *    e a fine corsa entra automaticamente nel sito con un fascio di luce, senza più riapparire fino al refresh).
+ * Intro Cinematografica Fluida & Mobile-Safe:
+ * - Flag in memoria window.__mqIntroPlayed: non si ripete durante la sessione di pagina.
+ * - Rispetta prefers-reduced-motion: accesso diretto immediato.
+ * - Su mobile (< 768px): breve dissolvenza auto-completante (< 1.2s) + Salta Intro immediato.
+ * - Su desktop (>= 768px): preloader rapido + volo 3D scrollabile E auto-avanzabile con
+ *   invito chiarissimo + Salta Intro / Entra subito sempre in primo piano.
  */
 export const CinematicIntroExperience: React.FC<
   CinematicIntroExperienceProps
 > = ({ onTriggerWarp, onDismissIntro }) => {
+  const [shouldSkipImmediately] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      Boolean(window.__mqIntroPlayed) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  });
+
+  const [isMobileViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 768;
+  });
+
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
   const [scrollT, setScrollT] = useState<number>(0);
@@ -26,11 +54,55 @@ export const CinematicIntroExperience: React.FC<
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const hasExitedRef = useRef<boolean>(false);
+  const userScrolledRef = useRef<boolean>(false);
 
-  // Fase 1: Preloader fluido (1.1s)
+  const triggerExit = useCallback(
+    (withWarp = true) => {
+      if (hasExitedRef.current) return;
+      hasExitedRef.current = true;
+      if (typeof window !== 'undefined') {
+        window.__mqIntroPlayed = true;
+      }
+      setExiting(true);
+      if (withWarp && !shouldSkipImmediately) {
+        onTriggerWarp();
+      }
+      const delay = shouldSkipImmediately ? 0 : isMobileViewport ? 220 : 380;
+      setTimeout(() => {
+        onDismissIntro();
+      }, delay);
+    },
+    [isMobileViewport, onDismissIntro, onTriggerWarp, shouldSkipImmediately]
+  );
+
+  // Accesso diretto se già riprodotta o prefers-reduced-motion
   useEffect(() => {
+    if (shouldSkipImmediately) {
+      hasExitedRef.current = true;
+      if (typeof window !== 'undefined') {
+        window.__mqIntroPlayed = true;
+      }
+      onDismissIntro();
+    }
+  }, [shouldSkipImmediately, onDismissIntro]);
+
+  // Mobile (< 768px): breve dissolvenza auto-completante (< 1.2s totali)
+  useEffect(() => {
+    if (shouldSkipImmediately || !isMobileViewport) return;
+
+    const fadeTimer = setTimeout(() => {
+      triggerExit(false);
+    }, 850);
+
+    return () => clearTimeout(fadeTimer);
+  }, [isMobileViewport, shouldSkipImmediately, triggerExit]);
+
+  // Desktop (>= 768px): preloader rapido (0.85s)
+  useEffect(() => {
+    if (shouldSkipImmediately || isMobileViewport) return;
+
     let rafId = 0;
-    const duration = 1100;
+    const duration = 850;
     const start = performance.now();
 
     const tick = (now: number) => {
@@ -40,44 +112,107 @@ export const CinematicIntroExperience: React.FC<
       if (t < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        setTimeout(() => setPreloaderDone(true), 180);
+        setTimeout(() => setPreloaderDone(true), 120);
       }
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [isMobileViewport, shouldSkipImmediately]);
 
-  const triggerExit = () => {
-    if (hasExitedRef.current) return;
-    hasExitedRef.current = true;
-    setExiting(true);
-    onTriggerWarp();
-    setTimeout(() => {
-      onDismissIntro();
-    }, 480);
-  };
+  // Desktop: auto-avanzamento dolce così chi non scrolla non resta mai bloccato
+  useEffect(() => {
+    if (shouldSkipImmediately || isMobileViewport || !preloaderDone) return;
 
-  // Gestione dello scroll continuo dentro il contenitore
+    let rafId = 0;
+    const autoDurationMs = 5200;
+    const startTime = performance.now();
+
+    const stepAuto = (now: number) => {
+      if (hasExitedRef.current || userScrolledRef.current) return;
+      const elapsed = now - startTime;
+      const ratio = Math.min(elapsed / autoDurationMs, 1);
+      setScrollT(ratio);
+      if (ratio >= 0.98) {
+        triggerExit(true);
+        return;
+      }
+      rafId = requestAnimationFrame(stepAuto);
+    };
+
+    rafId = requestAnimationFrame(stepAuto);
+    return () => cancelAnimationFrame(rafId);
+  }, [isMobileViewport, preloaderDone, shouldSkipImmediately, triggerExit]);
+
+  if (shouldSkipImmediately) {
+    return null;
+  }
+
+  // =========================================================================
+  // MODALITÀ MOBILE (< 768px): BREVE DISSOLVENZA AUTO-COMPLETANTE + SALTA SUBITO
+  // =========================================================================
+  if (isMobileViewport) {
+    return (
+      <div
+        style={{
+          opacity: exiting ? 0 : 1,
+          transition: 'opacity 0.22s ease-out',
+          paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
+          paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
+        }}
+        className="fixed inset-0 z-50 bg-[#090a0f] text-[#f4efe4] select-none flex flex-col items-center justify-between px-6"
+      >
+        <div className="w-full flex items-center justify-between font-mono-meta text-xs text-[#9c9484]">
+          <span className="uppercase tracking-widest">Memorable Quotes</span>
+          <span className="uppercase tracking-widest text-[#d4a959] font-semibold">
+            by Simon Kola
+          </span>
+        </div>
+
+        <div className="flex flex-col items-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#14151c] border border-[#d4a959]/50 flex items-center justify-center font-serif-editorial italic text-4xl text-[#d4a959]">
+            Μ
+          </div>
+          <h1 className="font-serif-editorial text-5xl tracking-tight m-0 leading-none">
+            Memorable Quotes
+          </h1>
+          <p className="font-mono-meta text-xs uppercase tracking-[0.25em] text-[#d4a959] m-0">
+            made by Simon Kola
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => triggerExit(false)}
+          className="w-full max-w-xs min-h-[48px] px-6 py-3 rounded-full bg-[#d4a959] text-[#090a0f] font-mono-meta text-xs uppercase tracking-wider font-bold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          Salta Intro
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // MODALITÀ DESKTOP (>= 768px): PRELOADER + VOLO 3D AUTO-AVANZABILE & SCROLLABILE
+  // =========================================================================
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el || hasExitedRef.current) return;
+    userScrolledRef.current = true;
     const maxScroll = Math.max(el.scrollHeight - el.clientHeight, 1);
     const ratio = Math.min(Math.max(el.scrollTop / maxScroll, 0), 1);
     setScrollT(ratio);
 
-    // Arrivato in fondo allo scroll breve (94%), entra automaticamente nel sito!
     if (ratio >= 0.94) {
-      triggerExit();
+      triggerExit(true);
     }
   };
 
-  // Calcoli continui per le trasformazioni cinematografiche 3D
-  const titleSplitX = scrollT * 120; // Il titolo si apre a sinistra e destra mentre scorri
+  const titleSplitX = scrollT * 120;
   const titleScale = 1 + scrollT * 1.45;
   const titleOpacity = Math.max(0, 1 - scrollT * 2.2);
 
-  // Avanza nel tunnel per le 3 card olografiche in sequenza continua
   const card1T = Math.min(Math.max((scrollT - 0.08) / 0.35, 0), 1);
   const card2T = Math.min(Math.max((scrollT - 0.32) / 0.35, 0), 1);
   const card3T = Math.min(Math.max((scrollT - 0.56) / 0.35, 0), 1);
@@ -86,22 +221,24 @@ export const CinematicIntroExperience: React.FC<
     <div
       style={{
         opacity: exiting ? 0 : 1,
-        transform: exiting ? 'scale(1.35)' : 'scale(1)',
+        transform: exiting ? 'scale(1.22)' : 'scale(1)',
         transition:
-          'opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1)',
+          'opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
       className="fixed inset-0 z-50 bg-[#090a0f] text-[#f4efe4] select-none overflow-hidden"
     >
-      {/* =====================================================================
-          1. PRELOADER RAPIDO E FLUIDO
-      ===================================================================== */}
       {!preloaderDone && (
         <div className="absolute inset-0 z-30 bg-[#090a0f] flex flex-col items-center justify-between p-8 md:p-12">
           <div className="w-full max-w-6xl flex items-center justify-between font-mono-meta text-xs text-[#9c9484]">
             <span className="uppercase tracking-widest">Memorable Quotes</span>
-            <span className="uppercase tracking-widest text-[#d4a959] font-semibold">
-              made by Simon Kola
-            </span>
+            <button
+              type="button"
+              onClick={() => triggerExit(false)}
+              className="min-h-[44px] px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-2 cursor-pointer hover:opacity-90 transition-all"
+            >
+              Salta Intro
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <div className="flex flex-col items-center text-center space-y-5">
@@ -157,18 +294,13 @@ export const CinematicIntroExperience: React.FC<
         </div>
       )}
 
-      {/* =====================================================================
-          2. VOLO CINEMATOGRAFICO 3D CON SCROLL CONTINUO (BREVISSIMO E DINAMICO)
-      ===================================================================== */}
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
         className="w-full h-full overflow-y-auto overflow-x-hidden scroll-smooth"
       >
         <div className="relative w-full h-[250vh]">
-          {/* Camera Sticky Fissa mentre scorri */}
           <div className="sticky top-0 w-full h-screen overflow-hidden flex flex-col justify-between p-6 md:p-10">
-            {/* Anelli Prospettici 3D che zoomano verso di te mentre scorri */}
             <div
               aria-hidden="true"
               style={{
@@ -190,7 +322,6 @@ export const CinematicIntroExperience: React.FC<
               className="pointer-events-none absolute left-1/2 top-1/2 w-[320px] h-[320px] md:w-[460px] md:h-[460px] rounded-full border border-dashed border-[#e07652]/50"
             />
 
-            {/* Top Bar con Salta Intro */}
             <div className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between">
               <div className="flex items-center gap-2 font-mono-meta text-xs text-[#d4a959]">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -199,17 +330,15 @@ export const CinematicIntroExperience: React.FC<
 
               <button
                 type="button"
-                onClick={triggerExit}
-                className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-mono-meta uppercase tracking-wider text-white flex items-center gap-2 cursor-pointer transition-all"
+                onClick={() => triggerExit(true)}
+                className="min-h-[44px] px-5 py-2 rounded-full bg-[#d4a959] text-[#090a0f] text-xs font-mono-meta uppercase tracking-wider font-bold flex items-center gap-2 cursor-pointer hover:opacity-90 transition-all shadow-lg"
               >
-                Salta Intro
-                <ArrowRight className="w-3.5 h-3.5 text-[#d4a959]" />
+                Salta Intro · Entra subito
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* SCENA CENTRALE 3D: SI TRASFORMA AD OGNI PIXEL DI SCROLL */}
             <div className="relative z-10 flex-1 flex items-center justify-center">
-              {/* QUADRO INIZIALE (0% - 40%): IL TITOLO GIGANTE CHE SI SPACCA IN DUE E TI VIENE INCONTRO */}
               {titleOpacity > 0.01 && (
                 <div
                   style={{
@@ -218,8 +347,8 @@ export const CinematicIntroExperience: React.FC<
                   }}
                   className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 pointer-events-none"
                 >
-                  <span className="font-mono-meta text-xs uppercase tracking-[0.35em] text-[#d4a959] mb-3">
-                    Scorri verso il basso per attraversare il portale
+                  <span className="font-mono-meta text-xs uppercase tracking-[0.32em] text-[#d4a959] mb-3">
+                    Avanzamento automatico · Oppure scorri con la rotellina
                   </span>
 
                   <div
@@ -246,8 +375,6 @@ export const CinematicIntroExperience: React.FC<
                 </div>
               )}
 
-              {/* CARTE OLOGRAFICHE CHE VOLANO VERSO DI TE MENTRE SCORRI */}
-              {/* Card 1: Oggi (Storia, Bibbia & Corano) */}
               {card1T > 0 && card1T < 1 && (
                 <div
                   style={{
@@ -262,16 +389,15 @@ export const CinematicIntroExperience: React.FC<
                     01 · Il Trittico del Giorno
                   </span>
                   <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
-                    Storia, Bibbia e Corano sincronizzati con l’ora reale.
+                    Storia, Bibbia e Corano in 3 schede pronte da condividere.
                   </h2>
                   <p className="text-sm text-white/75 m-0">
-                    Ogni giorno tre voci da leggere e tradurre in tempo reale in
-                    Latino, Inglese, Francese e Tedesco.
+                    Traduci su richiesta, copia con fonte o esporta la card PNG
+                    editoriale in un click.
                   </p>
                 </div>
               )}
 
-              {/* Card 2: Mappa del Pensiero & Sistema Solare */}
               {card2T > 0 && card2T < 1 && (
                 <div
                   style={{
@@ -283,20 +409,18 @@ export const CinematicIntroExperience: React.FC<
                   className="absolute max-w-xl w-full mx-4 p-7 md:p-9 rounded-3xl bg-[#14151c]/90 border-2 border-[#e07652] shadow-2xl backdrop-blur-md space-y-3 pointer-events-none"
                 >
                   <span className="font-mono-meta text-xs uppercase tracking-widest text-[#e07652]">
-                    02 · Mappa del Pensiero & Sistema Solare
+                    02 · Sistema Solare & Costellazioni
                   </span>
                   <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
-                    Dal Big Bang al 2000 AD: piccoli pianeti in movimento.
+                    Dal Big Bang al 2000 AD: 16 costellazioni cronologiche.
                   </h2>
                   <p className="text-sm text-white/75 m-0">
-                    Clicca su qualsiasi pianeta tematico (Illuminismo, Verismo,
-                    Decadentismo o le 8 Ideologie) per entrarci dentro col
-                    fascio veloce.
+                    Naviga in orbita o in Vista Timeline tra filosofi, poeti e
+                    le 8 grandi Ideologie.
                   </p>
                 </div>
               )}
 
-              {/* Card 3: Perché è successo? & Appunti di Simon */}
               {card3T > 0 && (
                 <div
                   style={{
@@ -308,20 +432,16 @@ export const CinematicIntroExperience: React.FC<
                   className="absolute max-w-xl w-full mx-4 p-7 md:p-9 rounded-3xl bg-[#14151c]/95 border-2 border-[#d4a959] shadow-2xl backdrop-blur-md space-y-4 text-center"
                 >
                   <span className="font-mono-meta text-xs uppercase tracking-widest text-[#d4a959]">
-                    03 · Perché è successo? & «Simon dice...»
+                    03 · Inchieste & Quaderno di Simon
                   </span>
                   <h2 className="font-serif-editorial text-4xl md:text-5xl text-white m-0">
-                    Paradossi della Storia e il Quaderno degli Appunti di Simon.
+                    Dossier storici e il Quaderno «Simon dice...».
                   </h2>
-                  <p className="text-sm text-white/75 m-0">
-                    Continua a scorrere o clicca qui sotto per entrare subito
-                    nell’archivio.
-                  </p>
                   <div className="pt-2">
                     <button
                       type="button"
-                      onClick={triggerExit}
-                      className="px-6 py-3 rounded-full bg-[#d4a959] text-[#090a0f] font-mono-meta text-xs uppercase tracking-wider font-bold cursor-pointer hover:opacity-90"
+                      onClick={() => triggerExit(true)}
+                      className="min-h-[44px] px-6 py-3 rounded-full bg-[#d4a959] text-[#090a0f] font-mono-meta text-xs uppercase tracking-wider font-bold cursor-pointer hover:opacity-90"
                     >
                       Entra nel Sito →
                     </button>
@@ -330,12 +450,11 @@ export const CinematicIntroExperience: React.FC<
               )}
             </div>
 
-            {/* Indicatore di Scroll in Basso */}
             <div className="relative z-20 max-w-xl w-full mx-auto flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2 font-mono-meta text-xs text-white/70">
+              <div className="flex items-center gap-2 font-mono-meta text-xs text-white/75">
                 <ArrowDown className="w-3.5 h-3.5 animate-bounce text-[#d4a959]" />
                 <span>
-                  Scorri per attraversare l’intro ({Math.round(scrollT * 100)}%)
+                  Ingresso automatico o scorri ({Math.round(scrollT * 100)}%)
                 </span>
               </div>
               <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden">
