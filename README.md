@@ -1,16 +1,16 @@
 # Memorable Quotes · by Simon Kola
 
-Applicazione web storico-filosofica, letteraria, politica e biblico-coranica firmata **by Simon Kola**: presenta ogni giorno un **Trittico** (1 voce storica/letteraria, 1 passo della **Bibbia** e 1 versetto del **Corano**) sincronizzato con l'orologio e la data reale, un **albero cronologico dal Big Bang al 2000 AD** diviso per sottocartelle, la sezione **Perché è successo?** e il **Quaderno degli Appunti Scolastici di Simon («Simon dice...»)**.
+Applicazione web storico-filosofica, letteraria, politica e biblico-coranica **di Simon Kola**: presenta ogni giorno un **Trittico** (1 voce storica/letteraria, 1 passo della **Bibbia** e 1 versetto del **Corano**) sincronizzato con l'orologio e la data reale, un **albero cronologico dal Big Bang al 2000 AD** diviso per sottocartelle, la sezione **Perché è successo?** e il **Quaderno degli Appunti di Simon («Simon dice...»)**.
 
-Sito / Demo: **[https://simonkolaaa.github.io/Memorable-Quotes](https://simonkolaaa.github.io/Memorable-Quotes)** · GitHub: **[simonkolaaa](https://github.com/simonkolaaa)** · Progettazione visuale: **[docs/progettazione-uml-er.md](docs/progettazione-uml-er.md)** · Licenza: [MIT](LICENSE)
+Sito / Demo: **[https://simonkolaaa.github.io/MQ](https://simonkolaaa.github.io/MQ)** · GitHub: **[simonkolaaa](https://github.com/simonkolaaa)** · Progettazione visuale: **[docs/progettazione-uml-er.md](docs/progettazione-uml-er.md)** · Licenza: [MIT](LICENSE)
 
 ## Com'è fatto
 
 ```mermaid
 flowchart LR
-    UI[" Memorable Quotes · by Simon Kola"] -->|"Oggi (Data & Ora Reale)"| TRIO[" 1 Voce Storica + 1 Bibbia + 1 Corano\n(Blocco sulle date future)"]
-    UI -->|"Big Bang → 2000 AD"| TREE[" Ere (a.C. / AD) e Sottocartelle\n(Illuminismo, Verismo, Decadentismo, ’900)"]
-    UI -->|"Rubrica «Simon dice...»"| NOTES[" Il Quaderno degli Appunti di Simon\n(Letteratura ’800/’900 & Storia)"]
+    UI[" Memorable Quotes · Progetto"] -->|"Oggi (Data & Ora)"| TRIO[" 1 Voce Storica + 1 Bibbia + 1 Corano\n(Blocco sulle date future)"]
+    UI -->|"Big Bang → 2000 AD"| TREE[" Ere (a.C. / AD) e Sottocartelle"]
+    UI -->|"Rubrica «Simon dice...»"| NOTES[" Il Quaderno degli Appunti di Simon"]
     UI -->|"Perché è successo?"| INQ[" Paradossi, Congiure e Svolte"]
 ```
 
@@ -39,13 +39,6 @@ flowchart LR
 
 Richiede **Node.js 20+** e **npm**.
 
-### Comandi principali
-```bash
-npm install          # installa le dipendenze
-npm run dev          # avvia il server di sviluppo su http://localhost:5173
-npm test             # esegue i test automatici con Vitest
-npm run build        # compila la build statica di produzione in ./dist
-```
 
 ## Struttura del progetto
 
