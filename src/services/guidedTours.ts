@@ -1,4 +1,4 @@
-import { driver, DriveStep } from 'driver.js';
+import { driver, Driver, DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 
 export type TourSectionKey =
@@ -11,7 +11,36 @@ export type TourSectionKey =
   | 'journal'
   | 'collection';
 
+export interface TourCallbacks {
+  onComplete?: () => void;
+  onDismiss?: () => void;
+  onClose?: () => void;
+}
+
 const TOUR_DISMISS_PREFIX = 'mq_tour_dismissed_';
+
+let activeDriver: Driver | null = null;
+
+export function isAnyTourActive(): boolean {
+  try {
+    return Boolean(activeDriver?.isActive());
+  } catch {
+    return false;
+  }
+}
+
+export function destroyActiveTour(): void {
+  if (!activeDriver) return;
+  const inst = activeDriver;
+  activeDriver = null;
+  try {
+    if (inst.isActive()) {
+      inst.destroy();
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export function isTourDismissed(key: 'general' | TourSectionKey): boolean {
   try {
@@ -49,10 +78,14 @@ function filterAvailableSteps(steps: DriveStep[]): DriveStep[] {
 
 function launchDriverTour(
   tourKey: 'general' | TourSectionKey,
-  rawSteps: DriveStep[]
-): void {
+  rawSteps: DriveStep[],
+  callbacks?: TourCallbacks
+): boolean {
   const steps = filterAvailableSteps(rawSteps);
-  if (steps.length === 0) return;
+  if (steps.length === 0) return false;
+
+  // Chiude sempre un eventuale tour attivo precedente (garantisce riavvio pulito da "?")
+  destroyActiveTour();
 
   const instance = driver({
     showProgress: true,
@@ -66,6 +99,22 @@ function launchDriverTour(
     prevBtnText: '← Indietro',
     doneBtnText: 'Fine',
     progressText: '{{current}} / {{total}}',
+    onNextClick: (_el, _step, { driver: drv }) => {
+      if (!drv.hasNextStep()) {
+        // Completamento esplicito sull'ultimo step ("Fine") -> salva in localStorage
+        dismissTour(tourKey);
+        callbacks?.onComplete?.();
+        drv.destroy();
+      } else {
+        drv.moveNext();
+      }
+    },
+    onDestroyed: () => {
+      if (activeDriver === instance) {
+        activeDriver = null;
+      }
+      callbacks?.onClose?.();
+    },
     onPopoverRender: (popover, { state }) => {
       const activeIdx = state.activeIndex ?? 0;
 
@@ -90,6 +139,7 @@ function launchDriverTour(
         dismissBtn.textContent = 'Non mostrare più';
         dismissBtn.addEventListener('click', () => {
           dismissTour(tourKey);
+          callbacks?.onDismiss?.();
           instance.destroy();
         });
         popover.footer.insertBefore(dismissBtn, popover.footer.firstChild);
@@ -98,10 +148,12 @@ function launchDriverTour(
     steps,
   });
 
+  activeDriver = instance;
   instance.drive();
+  return true;
 }
 
-export function startGeneralTour(): void {
+export function startGeneralTour(callbacks?: TourCallbacks): boolean {
   const isMobile = window.innerWidth < 1024;
   const navSelector = isMobile
     ? '[data-tour="mobile-menu-btn"]'
@@ -137,7 +189,7 @@ export function startGeneralTour(): void {
       popover: {
         title: 'Account opzionale & Cloud Sync',
         description:
-          'Accedi con Email, Google o GitHub per sincronizzare preferiti, note personali, citazioni e autori studiati su tutti i tuoi dispositivi (server UE Francoforte).',
+          'Accedi con Email, Google o GitHub per sincronizzare preferiti, note personali, citazioni, ricerche storiche e inchieste su tutti i tuoi dispositivi.',
       },
     },
     {
@@ -150,10 +202,13 @@ export function startGeneralTour(): void {
     },
   ];
 
-  launchDriverTour('general', steps);
+  return launchDriverTour('general', steps, callbacks);
 }
 
-export function startSectionTour(section: TourSectionKey): void {
+export function startSectionTour(
+  section: TourSectionKey,
+  callbacks?: TourCallbacks
+): boolean {
   const map: Record<TourSectionKey, DriveStep[]> = {
     daily: [
       {
@@ -365,5 +420,5 @@ export function startSectionTour(section: TourSectionKey): void {
     ],
   };
 
-  launchDriverTour(section, map[section] || []);
+  return launchDriverTour(section, map[section] || [], callbacks);
 }

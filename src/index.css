@@ -274,7 +274,17 @@ textarea {
 }
 
 /* Stile editoriale custom per i tour guidati driver.js */
+.driver-overlay {
+  z-index: 310 !important;
+}
+
+.driver-active-element {
+  z-index: 315 !important;
+}
+
+.driver-popover,
 .driver-popover.mq-driver-popover {
+  z-index: 320 !important;
   background-color: var(--bg-surface);
   color: var(--text-main);
   border: 1px solid var(--border-strong);

@@ -55,6 +55,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node e2e/smoke.mjs
+          node e2e/guided-tour.mjs
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

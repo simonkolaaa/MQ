@@ -60,15 +60,16 @@ export const CinematicIntroExperience: React.FC<
     (withWarp = true) => {
       if (hasExitedRef.current) return;
       hasExitedRef.current = true;
-      if (typeof window !== 'undefined') {
-        window.__mqIntroPlayed = true;
-      }
       setExiting(true);
       if (withWarp && !shouldSkipImmediately) {
         onTriggerWarp();
       }
       const delay = shouldSkipImmediately ? 0 : isMobileViewport ? 220 : 380;
       setTimeout(() => {
+        if (typeof window !== 'undefined') {
+          window.__mqIntroPlayed = true;
+          window.dispatchEvent(new CustomEvent('mq:intro-done'));
+        }
         onDismissIntro();
       }, delay);
     },
@@ -81,6 +82,7 @@ export const CinematicIntroExperience: React.FC<
       hasExitedRef.current = true;
       if (typeof window !== 'undefined') {
         window.__mqIntroPlayed = true;
+        window.dispatchEvent(new CustomEvent('mq:intro-done'));
       }
       onDismissIntro();
     }
@@ -170,8 +172,8 @@ export const CinematicIntroExperience: React.FC<
         </div>
 
         <div className="flex flex-col items-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#14151c] border border-[#d4a959]/50 flex items-center justify-center font-serif-editorial italic text-4xl text-[#d4a959]">
-            Μ
+          <div className="w-16 h-16 rounded-2xl bg-[#14151c] border border-[#d4a959]/50 flex items-center justify-center font-serif-editorial italic text-3xl text-[#d4a959]">
+            MQ
           </div>
           <h1 className="font-serif-editorial text-5xl tracking-tight m-0 leading-none">
             Memorable Quotes

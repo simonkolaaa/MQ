@@ -82,6 +82,13 @@ async function run() {
         ),
       { timeout: 3000 }
     );
+
+    // Verifica auto-start del Tour Generale dopo la fine naturale dell'intro
+    const mTour = mPage.locator('.driver-popover');
+    await mTour.waitFor({ state: 'visible', timeout: 5000 });
+    await mPage.locator('.mq-tour-dismiss-btn').click();
+    await mTour.waitFor({ state: 'hidden', timeout: 3000 });
+
     await mPage.waitForSelector('button:has-text("Approfondisci")', {
       timeout: 15000,
     });
@@ -111,7 +118,13 @@ async function run() {
       await drawer.waitFor({ state: 'visible', timeout: 3000 });
       await drawer.getByRole('button', { name: tab }).click();
       await drawer.waitFor({ state: 'hidden', timeout: 3000 });
-      await mPage.waitForTimeout(350);
+      await mPage.waitForTimeout(700);
+      // Se è partito il mini-tour contestuale della sezione, chiudilo prima di procedere
+      const secDismiss = mPage.locator('.mq-tour-dismiss-btn');
+      if (await secDismiss.isVisible().catch(() => false)) {
+        await secDismiss.click();
+        await mPage.locator('.driver-popover').waitFor({ state: 'hidden', timeout: 2500 });
+      }
       await assertZeroOverflow(mPage, `Mobile ${tab}`);
 
       if (tab === 'Atlante') {
@@ -156,8 +169,18 @@ async function run() {
     if (await skipBtn.isVisible().catch(() => false)) {
       await skipBtn.click();
     }
+    const dTour = dPage.locator('.driver-popover');
+    await dTour.waitFor({ state: 'visible', timeout: 3000 });
+    await dPage.locator('.mq-tour-dismiss-btn').click();
+    await dTour.waitFor({ state: 'hidden', timeout: 3000 });
     await dPage.waitForSelector('header nav', { state: 'visible', timeout: 6000 });
     await dPage.locator('header nav').getByRole('button', { name: 'Atlante' }).click();
+    await dPage.waitForTimeout(700);
+    const dSecDismiss = dPage.locator('.mq-tour-dismiss-btn');
+    if (await dSecDismiss.isVisible().catch(() => false)) {
+      await dSecDismiss.click();
+      await dTour.waitFor({ state: 'hidden', timeout: 2500 });
+    }
     const solar = dPage.locator('[data-testid="solar-system-canvas"]');
     await solar.waitFor({ state: 'visible', timeout: 5000 });
     await assertZeroOverflow(dPage, 'Desktop Atlante');

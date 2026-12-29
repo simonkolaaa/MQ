@@ -70,6 +70,7 @@ import { WebGLEditorialCanvas } from './components/WebGLEditorialCanvas';
 import { CinematicIntroExperience } from './components/CinematicIntroExperience';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { AuthModal } from './components/AuthModal';
+import { GuidedTour } from './components/GuidedTour';
 
 type ActiveTab = TourSectionKey;
 
@@ -1423,6 +1424,17 @@ export const App: React.FC = () => {
         onSignOut={signOut}
         onDeleteAccount={deleteAccountAndCloudData}
         pendingActionHint={describePendingCollectionAction(pendingAction)}
+      />
+
+      <GuidedTour
+        activeTab={activeTab}
+        showIntro={showIntro}
+        isModalOpen={
+          isAuthModalOpen ||
+          isPrivacyModalOpen ||
+          isCustomModalOpen ||
+          mobileMenuOpen
+        }
       />
     </div>
   );
