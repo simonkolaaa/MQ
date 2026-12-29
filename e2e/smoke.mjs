@@ -9,9 +9,11 @@
  */
 
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import { chromium } from 'playwright';
 
 const URL = 'http://127.0.0.1:4173/';
+const VITE_BIN = path.resolve(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
 
 async function waitForServer(url, timeoutMs = 15000) {
   const start = Date.now();
@@ -37,10 +39,12 @@ async function assertZeroOverflow(page, label) {
 }
 
 async function run() {
+  // Avvia Vite direttamente con process.execPath (senza shell: true / npx)
+  // così server.kill() termina immediatamente il processo senza lasciare orphan pipe in CI.
   const server = spawn(
-    'npx',
-    ['vite', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
-    { stdio: 'pipe', shell: true }
+    process.execPath,
+    [VITE_BIN, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
+    { stdio: 'ignore' }
   );
 
   const googleFontsHits = [];
@@ -200,11 +204,27 @@ async function run() {
     console.log('ALL 6 E2E SMOKE TESTS PASSED!');
   } finally {
     if (browser) await browser.close();
-    server.kill();
+    try {
+      server.kill('SIGTERM');
+    } catch {
+      // ignore
+    }
+    setTimeout(() => {
+      try {
+        server.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+    }, 500).unref();
+    server.unref();
   }
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+run()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
