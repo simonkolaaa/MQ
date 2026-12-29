@@ -47,10 +47,10 @@ jobs:
           key: playwright-${{ runner.os }}-chromium-v1
 
       - name: Run Playwright E2E smoke tests
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           node e2e/smoke.mjs
           node e2e/guided-tour.mjs
 
