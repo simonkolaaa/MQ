@@ -8,10 +8,46 @@ Sito / Demo: **[https://simonkolaaa.github.io/MQ](https://simonkolaaa.github.io/
 
 ```mermaid
 flowchart LR
-    UI[" Memorable Quotes · Progetto"] -->|"Oggi (Data & Ora)"| TRIO[" 1 Voce Storica + 1 Bibbia + 1 Corano\n(Blocco sulle date future)"]
-    UI -->|"Big Bang → 2000 AD"| TREE[" Ere (a.C. / AD) e Sottocartelle"]
-    UI -->|"Rubrica «Simon dice...»"| NOTES[" Il Quaderno degli Appunti di Simon"]
-    UI -->|"Perché è successo?"| INQ[" Paradossi, Congiure e Svolte"]
+    UI["MQ · Memorable Quotes"] -->|"Oggi"| TRIO["Trittico del Giorno\n(Storia + Bibbia + Corano · Export PNG)"]
+    UI -->|"Atlante"| ATLAS["Atlante Multi-Percorso\n(86 Pensatori · 12 Ideologie · Zodiaco · Ere della Vita · Cerca in Tappe)"]
+    UI -->|"Simposio"| SYMP["Simposio Tematico\n(9 Grandi Temi · 10 Tradizioni)"]
+    UI -->|"Confronto"| COMP["VS Filosofico\n(15 Duelli · La Differenza Chiave)"]
+    UI -->|"Influenze"| MAP["Mappa Influenze 100% Locale\n(Vista Focus · Mappa Completa 150%)"]
+    UI -->|"Inchieste"| INQ["Perché è successo?\n(17 Dossier · Attualità RSS/Gemini · Cerca Live)"]
+    UI -->|"Quaderno"| NOTES["Quaderno di Simon\n(Appunti Letteratura & Storia)"]
+    UI -->|"Raccolta"| COLL["Raccolta Protetta da Login\n(Preferiti · Note · Citazioni · Inchieste Salvate)"]
+
+    TRIO & ATLAS & INQ -->|"On-demand + Timeout 7s"| API["API Pubbliche & Cache IndexedDB LRU\n(Wikipedia · Wikiquote · Bibbia · Corano · OpenLibrary · MyMemory)"]
+    COLL -->|"Auth Google / GitHub / Email"| SUPA[("Supabase Cloud Sync\n(public.mq_user_state · 8 colonne)")]
+```
+
+## Casi d'uso
+
+```mermaid
+flowchart LR
+    V(["👤 Visitatore"])
+    U(["🔐 Utente Loggato"])
+
+    subgraph Libero["Consultazione libera (Local-First)"]
+        UC1("Leggere il Trittico del Giorno, tradurre su richiesta ed esportare Card PNG")
+        UC2("Esplorare Atlante: Orbite/Timeline, 86 Pensatori, Ideologie, Zodiaco & Ere della Vita")
+        UC3("Cercare su Wikipedia e studiare in Tappe con Approfondisci")
+        UC4("Navigare Simposio, Confronto VS Filosofico e Mappa Influenze")
+        UC5("Consultare Inchieste Storiche, Attualità & Scenari e Quaderno di Simon")
+        UC6("Registrarsi o accedere con Email, Google o GitHub")
+    end
+
+    subgraph Account["Area Personale & Cloud Sync"]
+        UC7("Sbloccare la Raccolta Personale e sincronizzare multi-dispositivo")
+        UC8("Salvare Preferiti, Note personali e creare Citazioni personalizzate")
+        UC9("Aggiungere e rimuovere voci cercate nella Storia dell'Atlante")
+        UC10("Salvare, riaprire e rimuovere Inchieste Storiche o cercate in Raccolta")
+        UC11("Esportare/Importare backup JSON ed eliminare account e dati cloud (GDPR)")
+    end
+
+    V --> UC1 & UC2 & UC3 & UC4 & UC5 & UC6
+    U --> UC1 & UC2 & UC3 & UC4 & UC5
+    U --> UC7 & UC8 & UC9 & UC10 & UC11
 ```
 
 - **Supabase Auth (Email + Google + GitHub OAuth) & Cloud Sync Opzionale**: [src/lib/supabase.ts](src/lib/supabase.ts), [src/services/cloudSync.ts](src/services/cloudSync.ts) e [src/components/AuthModal.tsx](src/components/AuthModal.tsx) mantengono la piena fruibilità da ospite in modalità **Local-First**, mentre il login sblocca il merge non distruttivo e il Cloud Sync multi-dispositivo su `public.mq_user_state` (regione UE `eu-central-1`, Francoforte) con pulsante GDPR **Elimina account e dati cloud** (`delete_my_account`).
